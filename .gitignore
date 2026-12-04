@@ -1,0 +1,25 @@
+# Local plugin state
+config.json
+.claude
+
+# Python (plugins/hermes)
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local secrets / state (tokens live in ~/.hermes/.env or ~/.claude/settings.json, never here)
+.env
+.env.*
+
+# Build output, editors, OS
+dist/
+node_modules/
+.DS_Store
+.idea/
+.vscode/
+*.swp
