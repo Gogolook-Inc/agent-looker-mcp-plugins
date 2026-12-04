@@ -84,17 +84,27 @@ Start a new Cowork session to activate the hooks and skills.
 
 ## Pointing at another environment (staging / develop)
 
-Cowork has no environment variables, no settings file, and no way to edit a connector's URL, so the environment is baked into the plugin you install. Cowork's **Add marketplace** field also accepts only `owner/repo` with no branch suffix (`#staging` is rejected), so each git branch of this repo carries its own `.mcp.json`, and the marketplace lists one entry per branch:
+> The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
 
-| Marketplace entry | Branch | API |
-|---|---|---|
-| `agent-looker-for-claude-cowork` | `production` (default) | `https://api.agentlooker.ai/mcp` |
-| `agent-looker-for-claude-cowork-staging` | `staging` | `https://api-staging.agentlooker.ai/mcp` |
-| `agent-looker-for-claude-cowork-develop` | `develop` | `https://api-develop.agentlooker.ai/mcp` |
+Cowork has no environment variables, no settings file, and no way to edit a connector's URL, so the environment is baked into the plugin you install. Cowork's **Add marketplace** field also accepts only `owner/repo` with no branch suffix (`#staging` is rejected), so each git branch of this repo carries its own `.mcp.json`.
+
+The marketplace in this repo lists production only. Staging and develop live in a separate marketplace that is open to testers:
+
+1. Ask Gogolook to add your GitHub account to `Gogolook-Inc/agent-looker-mcp-plugins-internal`.
+2. In **Customize → Plugins → Add marketplace** enter `Gogolook-Inc/agent-looker-mcp-plugins-internal`, then connect GitHub and give the Claude GitHub App access to that repository when the dialog asks.
+3. Install the plugin for the environment you need:
+
+| Marketplace | Plugin | Branch | API |
+|---|---|---|---|
+| `agent-looker` (this repo) | `agent-looker-for-claude-cowork` | `production` (default) | `https://api.agentlooker.ai/mcp` |
+| `agent-looker-internal` | `agent-looker-for-claude-cowork-staging` | `staging` | `https://api-staging.agentlooker.ai/mcp` |
+| `agent-looker-internal` | `agent-looker-for-claude-cowork-develop` | `develop` | `https://api-develop.agentlooker.ai/mcp` |
+
+The two test plugins are `plugins/claude-cowork` on the `staging` and `develop` branches of this repo; nothing is maintained separately.
 
 Install exactly one of them. They all register an MCP server named `agent-looker`, so installing two side by side will collide. To switch, uninstall the current one and install another.
 
-The staging and develop entries are for internal testing. Their sign-in page sits behind HTTP Basic Auth at the CDN; the browser will prompt for it once before the Google login. The machine-to-machine OAuth endpoints (`/oauth/register`, `/oauth/token`, `/mcp`) are exempt, so the flow completes normally after that.
+The staging and develop sign-in page sits behind HTTP Basic Auth at the CDN; the browser will prompt for it once before the Google login. The machine-to-machine OAuth endpoints (`/oauth/register`, `/oauth/token`, `/mcp`) are exempt, so the flow completes normally after that.
 
 Maintainers: `.mcp.json` is the only file that differs between branches, and you never edit it by hand. The [sync workflow](../../.github/workflows/sync.yml) fails a pull request whose `.mcp.json` does not match the target branch, and on every push it rewrites the file to that branch's API and commits the fix. Promoting develop → staging → production therefore cannot carry the wrong URL upward.
 
@@ -124,7 +134,7 @@ skills/
 | PostToolUse content scan | Calls API directly, warns via context | Injects rules; Claude calls MCP skill |
 | Install | `claude plugin` CLI + `bin/setup.mjs` | Cowork UI only |
 | Authentication | Device flow; token stored in `~/.claude/settings.json` `env`, named `claude-code-cli_<hostname>` | OAuth 2.1 sign-in from the Connectors tab |
-| Switching environment | `AGENT_LOOKER_MCP_URL` env var / `--mcp-url` | Install the matching marketplace entry |
+| Switching environment | `AGENT_LOOKER_MCP_URL` env var / `--mcp-url` | Install the plugin for that environment |
 | Config storage | `~/.claude/` (shared with Claude Code CLI) | Claude Desktop's own storage (`Claude-3p`), separate from `~/.claude/` |
 | Node.js required | Yes (for hook scripts) | No |
 

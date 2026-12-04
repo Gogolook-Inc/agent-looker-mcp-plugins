@@ -29,6 +29,8 @@ hermes plugins install Gogolook-Inc/agent-looker-mcp-plugins/plugins/hermes --en
 
 ## 環境
 
+> Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
+
 分支 = 環境。`production`、`staging`、`develop` 三個分支各自帶自己的 MCP URL，預設分支是 `production`。
 
 | 分支 | API |
@@ -42,7 +44,7 @@ hermes plugins install Gogolook-Inc/agent-looker-mcp-plugins/plugins/hermes --en
 | 平台 | 安裝 staging / develop 的方式 |
 |---|---|
 | Claude Code | endpoint 是 `AGENT_LOOKER_MCP_URL` 變數：`setup.mjs --mcp-url <url>`。內建預設值在每個分支都是 production。 |
-| Claude Cowork | 安裝 marketplace 裡的 `agent-looker-for-claude-cowork-staging` 或 `-develop`，它們分別是該分支的 `plugins/claude-cowork` 目錄。 |
+| Claude Cowork | 加入測試專用的 marketplace `Gogolook-Inc/agent-looker-mcp-plugins-internal`，安裝 `agent-looker-for-claude-cowork-staging` 或 `-develop`，它們分別是該分支的 `plugins/claude-cowork` 目錄。這個 repo 的 marketplace 只列 production。 |
 | ChatGPT | 加入 marketplace 時 Git ref 填 `staging` 或 `develop`。 |
 | Hermes | `--ref <該分支最新 commit 的 SHA>`，或不重裝直接 `hermes agent-looker login --mcp-url <url>`。 |
 

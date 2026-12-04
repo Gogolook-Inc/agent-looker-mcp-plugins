@@ -109,6 +109,8 @@ Then **restart Claude Code** to activate.
 
 ### Pointing at another environment (staging / develop)
 
+> The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
+
 The plugin defaults to production. The endpoint is a single environment variable, `AGENT_LOOKER_MCP_URL`, which the MCP server config, both hooks, and the setup script all read. To switch, pass it to setup once:
 
 ```bash

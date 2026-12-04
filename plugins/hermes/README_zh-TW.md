@@ -111,6 +111,8 @@ plugin 的設定表單（Capabilities → Plugins → 齒輪）會顯示 endpoin
 
 ## 環境
 
+> Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
+
 Branch == 環境。每個 branch 在 `config.py`（`DEFAULT_MCP_URL`）與 `plugin.yaml`（`config_schema.mcp_url.default`）帶自己的預設 MCP URL。
 
 | Branch | API |

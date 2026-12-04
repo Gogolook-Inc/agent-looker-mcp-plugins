@@ -111,6 +111,8 @@ Stored under `plugins.entries.agent-looker.settings` in `~/.hermes/config.yaml`,
 
 ## Environments
 
+> The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
+
 Branch == environment. Each branch carries its own default MCP URL in `config.py` (`DEFAULT_MCP_URL`) and `plugin.yaml` (`config_schema.mcp_url.default`).
 
 | Branch | API |
