@@ -105,3 +105,34 @@ python3 -m unittest discover -s plugins/hermes/tests
 ```
 
 開發時從 `develop` 開分支，`ENVIRONMENT` 維持 `develop`；另外兩個分支由 CI 設定。
+
+## 如何貢獻
+
+歡迎貢獻，以下兩種最有幫助。
+
+### 貢獻 Skill
+
+Skill 告訴 agent 什麼時候、怎麼呼叫 Agent Looker 的 MCP tool。Skill 由所有平台共用，貢獻一次，這個 repo 的每個 plugin 都會用到。
+
+1. 新增 `shared/skills/<name>/SKILL.md`，frontmatter 要有 `name` 與 `description`。只有在 Claude 的 plugin 需要不同寫法時，才在旁邊加 `SKILL.claude.md`。
+2. 新增 `plugins/agent-plugins/skills/<name>/agents/openai.yaml`，複製現有的一份再改 `interface` 區塊即可。
+3. 執行 `node scripts/sync.mjs`，把產生出來的副本和來源檔一起 commit。
+
+改進現有的 skill 也是同一條路：改 `shared/skills/` 底下的檔案，再同步。
+
+### 貢獻更多平台的連接器支援
+
+只要 agent 平台能連上 MCP server，就可以有 Agent Looker 的連接器。建議先開 issue 說明該平台怎麼載入 plugin、hooks 與 MCP server，審查會比較快。
+
+1. 新增 `plugins/<platform>/`，放該平台自己的 manifest、MCP 連線設定、hooks，以及說明安裝與登入方式的 `README.md`。
+2. 在 `scripts/sync.mjs` 的 `PLATFORMS` 註冊這個平台：`dir`、`pin`（含 MCP URL 的檔案），需要時再加 `skillVariant` 與 `generate`（由 `shared/rules/` 產生的檔案）。之後腳本會把所有共用 skill 複製進 `plugins/<platform>/skills/`。
+3. 如果該平台會從 repo 根目錄讀 marketplace 檔，一併加上。
+4. 把平台加進這份 README 開頭與[環境](#環境)的表格，再執行 `node scripts/sync.mjs`。
+
+### Pull request
+
+從 `develop` 開分支，pull request 也發到 `develop`。`node scripts/sync.mjs --check` 與[指令](#指令)一節的測試都要通過。回報問題或提出想法，請開 issue。
+
+## 授權條款
+
+[Apache License 2.0](LICENSE)。每個 `plugins/<platform>/` 目錄都放了同一份授權條款，因為各平台只會安裝自己的目錄。

@@ -10,7 +10,7 @@
   },
   "homepage": "https://agentlooker.ai/",
   "repository": "https://github.com/Gogolook-Inc/agent-looker-mcp-plugins",
-  "license": "GPL-3.0",
+  "license": "Apache-2.0",
   "keywords": [
     "security",
     "safety",

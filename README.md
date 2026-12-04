@@ -105,3 +105,34 @@ python3 -m unittest discover -s plugins/hermes/tests
 ```
 
 Work on a branch cut from `develop` and leave `ENVIRONMENT` as `develop`; CI sets it on the other two branches.
+
+## Contributing
+
+Contributions are welcome. Two kinds help the most.
+
+### Contribute a skill
+
+A skill tells an agent when and how to call an Agent Looker MCP tool. Skills are shared by every platform, so one contribution reaches all the plugins in this repo.
+
+1. Add `shared/skills/<name>/SKILL.md` with `name` and `description` in its frontmatter. Add `SKILL.claude.md` next to it only if the Claude plugins need different wording.
+2. Add `plugins/agent-plugins/skills/<name>/agents/openai.yaml`; copy an existing one and change the `interface` block.
+3. Run `node scripts/sync.mjs` and commit the generated copies together with the source.
+
+Improving an existing skill takes the same path: edit the file under `shared/skills/`, then sync.
+
+### Contribute support for another platform
+
+Any agent platform that can connect to an MCP server can have an Agent Looker connector. Opening an issue first that describes how the platform loads plugins, hooks and MCP servers makes the review faster.
+
+1. Add `plugins/<platform>/` with the platform's own manifest, its MCP connection, any hooks, and a `README.md` that covers install and sign-in.
+2. Register the platform under `PLATFORMS` in `scripts/sync.mjs`: `dir`, `pin` (the files that contain the MCP URL), and optionally `skillVariant` and `generate` (files derived from `shared/rules/`). The script then copies every shared skill into `plugins/<platform>/skills/`.
+3. If the platform reads a marketplace file from the repo root, add it there.
+4. Add the platform to the tables at the top of this README and under [Environments](#environments), then run `node scripts/sync.mjs`.
+
+### Pull requests
+
+Cut your branch from `develop` and open the pull request against `develop`. `node scripts/sync.mjs --check` and the tests under [Commands](#commands) must pass. Bug reports and ideas are welcome as issues.
+
+## License
+
+[Apache License 2.0](LICENSE). Each `plugins/<platform>/` directory carries a copy of the same license, because a platform installs only that directory.

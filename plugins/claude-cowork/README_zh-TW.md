@@ -134,4 +134,4 @@ skills/
 
 ## 授權條款
 
-GPL-3.0——詳見 [LICENSE](LICENSE)。
+Apache-2.0——詳見 [LICENSE](LICENSE)。
