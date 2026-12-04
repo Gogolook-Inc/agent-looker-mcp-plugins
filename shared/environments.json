@@ -1,0 +1,5 @@
+{
+  "production": { "mcpUrl": "https://api.agentlooker.ai/mcp" },
+  "staging": { "mcpUrl": "https://api-staging.agentlooker.ai/mcp" },
+  "develop": { "mcpUrl": "https://api-develop.agentlooker.ai/mcp" }
+}

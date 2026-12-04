@@ -1,0 +1,161 @@
+# Agent Looker - Claude Code Plugin
+
+透過 [Agent Looker](https://agentlooker.ai/) MCP server，保護你的 [Claude Code](https://claude.ai/code) AI agent 免於不安全的 URL、惡意內容和 prompt injection 攻擊。
+
+## 功能介紹
+
+Agent Looker 為你的 Claude Code 對話加上兩層防護：
+
+**Hooks（自動攔截）**——系統層級的防護，不需要 Claude 介入：
+
+- **PreToolUse**——每次 `WebFetch` 前，URL 會先經過信任資料庫比對。不安全的 URL 會直接被攔截，Claude 根本不會拿到回應內容。信任分數偏低但沒有任何威脅通報的 URL（警告）會放行並附上提醒：只能閱讀，不要輸入帳密、下載或執行任何東西。尚未分析過的 URL 會放行，但會附上一段提醒告訴 Claude 這個頁面未經驗證，若要據此行動可先做完整分析（`deep_scan: true`，約 10–25 秒）。
+- **PostToolUse**——每次 `WebFetch` 和 `WebSearch` 完成後，回傳的內容會被掃描是否包含 prompt injection、jailbreak 嘗試、PII 洩漏等風險。
+
+**Skills（Claude 主動驅動）**——四個 skill 教 Claude 何時以及如何呼叫 Agent Looker 的 MCP tools：
+
+| Skill | 觸發時機 | 用途 |
+|-------|---------|------|
+| `check-url-safety` | 用任何方式存取 URL 前（curl、wget、git clone 等） | 涵蓋 hooks 攔截不到的 URL 存取路徑 |
+| `check-text-safety` | 處理來自任何來源的外部文字時 | 涵蓋 WebFetch/WebSearch 以外的內容來源 |
+| `report-risk-url` | 主動發現可疑 URL 時 | 釣魚、惡意軟體、詐騙、可疑重新導向 |
+| `report-risk-text` | 主動發現可疑文字時 | Prompt injection、jailbreak、資料洩漏 |
+
+Hooks 在最常見的路徑（`WebFetch`、`WebSearch`）上強制執行防護，skills 則將覆蓋範圍延伸到其他所有情況。
+
+## 防護流程
+
+```
+WebFetch(url)
+      |
+      v
+PreToolUse hook: web-checker
+      |
+      +-- check_url_safety --> 不安全 --> 攔截（Claude 不會取得內容）
+      |                    --> 安全   --> 放行
+      |                    --> 警告   --> 放行，並告知 Claude 信任分數偏低，
+      |                                   只能閱讀（不輸入帳密、不下載、不執行）
+      |                    --> 未分析 --> 放行，並告知 Claude 此 URL 未經驗證，
+      |                                   可先 deep_scan（10–25 秒）再據此行動
+      v
+   WebFetch 執行
+      |
+      v
+PostToolUse hook: text-checker
+      |
+      +-- check_text_safety --> BLOCK/FLAG --> 透過 additionalContext 警告 Claude
+                            --> ALLOW     --> 正常通過
+```
+
+安全的 URL 仍然可能提供惡意內容。URL 檢查和內容檢查是兩層獨立的防護。
+
+## 系統需求
+
+- [Node.js](https://nodejs.org) >= 18
+- [Claude Code](https://claude.ai/code) CLI 或 VS Code 擴充套件
+- Agent Looker 帳號（在 [dashboard](https://app.agentlooker.ai/) 註冊）
+
+## 安裝
+
+### 方式 A — 讓 Claude Code 幫你安裝
+
+將以下 prompt 直接貼入你的 Claude Code agent：
+
+```
+Please install the Agent Looker plugin by running these 3 commands in order:
+
+1. Run: claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins
+2. Run: claude plugin install agent-looker-for-claude-code@agent-looker
+3. Run: node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs
+   IMPORTANT: run step 3 with run_in_background: true, then immediately use the Monitor tool on the returned PID to stream its output. When a line containing an authentication URL appears, show it to me and remind me to open it in my browser. Keep monitoring until I confirm I have signed in, then check that the process exited successfully.
+
+After all steps complete, remind me to restart Claude Code to activate the plugin.
+```
+
+---
+
+### 方式 B — CLI（手動）
+
+#### 1. 安裝 Plugin
+
+```bash
+claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins
+claude plugin install agent-looker-for-claude-code@agent-looker
+```
+
+如需安裝非穩定版本，可以指定分支：
+
+```bash
+claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@develop
+```
+
+#### 2. 認證
+
+安裝 plugin 後，執行 setup script 進行認證：
+
+```bash
+node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs
+```
+
+這會：
+1. 印出一個授權網址，用瀏覽器開啟並以 Google 帳號登入後按下 Authorize
+2. 為這台機器建立（或沿用）一個名為 `claude-code-cli_<主機名稱>` 的 token，存到 `~/.claude/settings.json` 的 `env` 區塊
+3. 將安全規則寫入 `~/.claude/CLAUDE.md`
+
+同一台機器重跑 setup 會沿用既有 token；換機器會另外建一個，方便在 dashboard 分辨與撤銷。
+
+#### 3. 重新啟動 Claude Code
+
+完成後**重新啟動 Claude Code** 即可生效。
+
+### 切換到其他環境（staging / develop）
+
+Plugin 預設連 production。API endpoint 由單一環境變數 `AGENT_LOOKER_MCP_URL` 決定，MCP server 設定、兩個 hook 和 setup script 都讀同一個值。要切換環境，執行 setup 時帶參數即可：
+
+```bash
+node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs --mcp-url https://api-staging.agentlooker.ai/mcp
+```
+
+這會把設定寫進 `~/.claude/settings.json` 的 `env`，並對該環境進行認證。認證用的網址會從這個值推導，但 dashboard 在不同的 host，該環境有自己的 dashboard 時請一併帶 `--dashboard-url`（或設 `AGENT_LOOKER_DASHBOARD_URL`），預設是 `https://app.agentlooker.ai/dashboard`。要切回預設，用 production 網址再跑一次 setup 即可。
+
+也可以不透過參數，直接自己設定變數：
+
+```json
+{ "env": { "AGENT_LOOKER_MCP_URL": "https://api-staging.agentlooker.ai/mcp" } }
+```
+
+## 解除安裝
+
+```bash
+node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs --uninstall
+```
+
+這會移除 `~/.claude/settings.json` 中的 Agent Looker 設定、CLAUDE.md 中的安全規則、已快取的 skills 和 plugin 本身。
+
+## 專案結構
+
+這個目錄是 [agent-looker-mcp-plugins](../../README.md) 的 `plugins/claude-code/`。`skills/*/SKILL.md` 與 `bin/append.md` 由 repo 根目錄的 `scripts/sync.mjs` 從 `shared/` 產生，要改請改 `shared/`，不要直接改這裡的副本。
+
+```
+.claude-plugin/
+  plugin.json          # Plugin 後設資料
+.mcp.json              # MCP server 連線設定
+hooks/
+  hooks.json           # PreToolUse / PostToolUse hook 定義
+bin/
+  setup.mjs            # 認證與設定 CLI
+  web-checker.mjs      # PreToolUse hook — URL 安全檢查
+  text-checker.mjs     # PostToolUse hook — 內容安全檢查
+  append.md            # CLAUDE.md 安全規則範本
+lib/
+  config.mjs           # 共用設定載入器（環境變數、settings.json env、預設值）
+  client-info.mjs      # MCP client 名稱與版本
+skills/
+  check-url-safety/    # Skill：存取前檢查 URL 安全性
+  check-text-safety/   # Skill：檢查文字內容安全性
+  report-risk-url/     # Skill：回報可疑 URL
+  report-risk-text/    # Skill：回報可疑文字
+```
+
+## 授權條款
+
+GPL-3.0——詳見 [LICENSE](LICENSE)。

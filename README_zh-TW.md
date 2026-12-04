@@ -1,0 +1,105 @@
+# Agent Looker plugins
+
+[English](README.md)
+
+所有 [Agent Looker](https://agentlooker.ai/) plugin 都在這個 repo。每個 plugin 都透過 Agent Looker MCP server 防護 AI agent 不受不安全的 URL、惡意內容與 prompt injection 影響，差別只在各平台包裝 hooks、skills 與憑證的方式。
+
+| 平台 | 目錄 | 格式 | 安裝說明 |
+|---|---|---|---|
+| Claude Code | [`plugins/claude-code`](plugins/claude-code) | Claude plugin、Node hooks、API token | [README](plugins/claude-code/README_zh-TW.md) |
+| Claude Cowork | [`plugins/claude-cowork`](plugins/claude-cowork) | Claude plugin、靜態 hooks、OAuth | [README](plugins/claude-cowork/README_zh-TW.md) |
+| ChatGPT 與其他 Agent Plugins 平台 | [`plugins/agent-plugins`](plugins/agent-plugins) | [Agent Plugins](https://agent-plugins.org/) 可攜格式 | [README](plugins/agent-plugins/README_zh-TW.md) |
+| Hermes Agent | [`plugins/hermes`](plugins/hermes) | 原生 Hermes plugin（Python） | [README](plugins/hermes/README_zh-TW.md) |
+
+## 安裝
+
+```bash
+# Claude Code
+claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins
+claude plugin install agent-looker-for-claude-code@agent-looker
+
+# Hermes Agent
+hermes plugins install Gogolook-Inc/agent-looker-mcp-plugins/plugins/hermes --enable
+```
+
+- **Claude Cowork**：Customize → Plugins → Add marketplace → `Gogolook-Inc/agent-looker-mcp-plugins`，再安裝 **agent-looker-for-claude-cowork**。
+- **ChatGPT desktop**：Plugins → Add plugin marketplace → Source 填 `Gogolook-Inc/agent-looker-mcp-plugins`，Git ref 填 `production`。
+
+登入與後續步驟見各 plugin 的 README。
+
+## 環境
+
+分支 = 環境。`production`、`staging`、`develop` 三個分支各自帶自己的 MCP URL，預設分支是 `production`。
+
+| 分支 | API |
+|---|---|
+| `production` | `https://api.agentlooker.ai/mcp` |
+| `staging` | `https://api-staging.agentlooker.ai/mcp` |
+| `develop` | `https://api-develop.agentlooker.ai/mcp` |
+
+測試人員怎麼選環境，取決於平台允許什麼：
+
+| 平台 | 安裝 staging / develop 的方式 |
+|---|---|
+| Claude Code | endpoint 是 `AGENT_LOOKER_MCP_URL` 變數：`setup.mjs --mcp-url <url>`。內建預設值在每個分支都是 production。 |
+| Claude Cowork | 安裝 marketplace 裡的 `agent-looker-for-claude-cowork-staging` 或 `-develop`，它們分別是該分支的 `plugins/claude-cowork` 目錄。 |
+| ChatGPT | 加入 marketplace 時 Git ref 填 `staging` 或 `develop`。 |
+| Hermes | `--ref <該分支最新 commit 的 SHA>`，或不重裝直接 `hermes agent-looker login --mcp-url <url>`。 |
+
+repo 根目錄的 `ENVIRONMENT` 寫著目前分支的環境，其餘都由它推導：`scripts/sync.mjs` 會把該環境的 URL 寫進各平台讀取的檔案。這些 URL 不要手改。[sync workflow](.github/workflows/sync.yml) 會讓檔案屬於其他環境的 pull request 失敗，三個分支每次 push 也會重跑同步並自動 commit，所以 develop → staging → production 的合併不會把錯的 URL 帶上去。
+
+## 目錄結構
+
+```
+.claude-plugin/marketplace.json   # Claude Code + Claude Cowork 的 marketplace
+.agents/plugins/marketplace.json  # Agent Plugins 的 marketplace（ChatGPT）
+ENVIRONMENT                       # production | staging | develop，分支之間唯一不同的值
+shared/                           # 各平台共用內容的唯一來源
+  environments.json               #   環境 -> MCP URL
+  skills/<name>/SKILL.md          #   skill 內容（Agent Plugins、Hermes）
+  skills/<name>/SKILL.claude.md   #   同一個 skill 的 Claude 版本（Claude Code、Claude Cowork）
+  rules/claude.md                 #   Claude 上注入的五條安全規則
+  rules/agent-plugins.md          #   同一套規則，Agent Plugins 平台的寫法
+plugins/<platform>/               # 平台實際安裝的內容：自己的程式碼加上產生出來的副本
+scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
+.github/workflows/sync.yml        # 檢查 pull request、push 時自動同步
+```
+
+每個平台只會安裝自己的 `plugins/<platform>/` 目錄，plugin 執行時讀不到 `shared/`，所以共用檔案會複製進各 plugin 並 commit。
+
+## 修改方式
+
+| 想改什麼 | 改哪裡 | 接著 |
+|---|---|---|
+| skill 內容 | `shared/skills/<name>/SKILL.md` 與（或）`SKILL.claude.md` | `node scripts/sync.mjs` |
+| 安全規則 | `shared/rules/*.md`（Hermes 的在 `plugins/hermes/context/rules.md`，獨立維護） | `node scripts/sync.mjs` |
+| 某個環境的 URL | `shared/environments.json` | `node scripts/sync.mjs` |
+| 單一平台的 hooks、manifest、CLI | 直接改 `plugins/<platform>/` | 不用做什麼 |
+| 新增 skill | 新增 `shared/skills/<name>/`（Agent Plugins 另外要加 `plugins/agent-plugins/skills/<name>/agents/openai.yaml`） | `node scripts/sync.mjs` |
+
+產生出來、不要直接改的檔案：`plugins/*/skills/*/SKILL.md`、`plugins/claude-code/bin/append.md`、`plugins/claude-cowork/hooks/hooks.json`、`plugins/agent-plugins/context/*.json`，以及 `scripts/sync.mjs` 的 `pin` 所列檔案裡的 MCP URL。
+
+### 共用 skill 裡的平台專屬段落
+
+平台在 `scripts/sync.mjs` 的設定有指定 variant、且 `SKILL.<variant>.md` 存在時用該檔，否則用 `SKILL.md`。兩種檔案裡都可以把一段文字限定給特定平台：
+
+```markdown
+<!-- @only claude-cowork -->
+In this environment you are the hook: call `check_url_safety` yourself.
+<!-- @end -->
+```
+
+平台代號就是 `plugins/` 底下的目錄名稱，多個以空白分隔。
+
+### 指令
+
+```bash
+node scripts/sync.mjs                 # 依 ./ENVIRONMENT 的環境重新產生
+node scripts/sync.mjs --check         # CI 在 pull request 上跑的檢查
+node scripts/sync.mjs --env staging   # 把工作目錄切到另一個環境
+
+npm test --prefix plugins/claude-code
+python3 -m unittest discover -s plugins/hermes/tests
+```
+
+開發時從 `develop` 開分支，`ENVIRONMENT` 維持 `develop`；另外兩個分支由 CI 設定。
