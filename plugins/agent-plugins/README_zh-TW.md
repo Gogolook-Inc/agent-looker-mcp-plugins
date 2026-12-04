@@ -49,6 +49,8 @@
 
 ## 環境
 
+> Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
+
 分支 = 環境。每個分支的 `mcp.json` 與各 skill 的 `agents/openai.yaml` 帶自己的 MCP URL。
 
 | 分支 | API |

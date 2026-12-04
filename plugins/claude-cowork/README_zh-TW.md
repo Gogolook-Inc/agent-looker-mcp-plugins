@@ -82,15 +82,23 @@ Gogolook-Inc/agent-looker-mcp-plugins
 
 ## 切換到其他環境（staging / develop）
 
-這個 repo 每個 git branch 各自帶一份 `.mcp.json`，marketplace 對應列出一個 entry：
+> Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
 
-| Marketplace entry | Branch | API |
-|---|---|---|
-| `agent-looker-for-claude-cowork` | `production`（預設） | `https://api.agentlooker.ai/mcp` |
-| `agent-looker-for-claude-cowork-staging` | `staging` | `https://api-staging.agentlooker.ai/mcp` |
-| `agent-looker-for-claude-cowork-develop` | `develop` | `https://api-develop.agentlooker.ai/mcp` |
+這個 repo 的 marketplace 只列 production。Cowork 沒有環境變數，加入 marketplace 時也不能指定 branch，所以環境是跟著安裝的 plugin 走的。Staging 與 develop 放在另一個只開放給測試人員的 marketplace：
 
-只能裝其中一個。三個 entry 註冊的 MCP server 都叫 `agent-looker`，同時裝兩個會互相衝突。要換環境，先解除安裝目前的再裝另一個。
+1. 請 Gogolook 把你的 GitHub 帳號加進 `Gogolook-Inc/agent-looker-mcp-plugins-internal`。
+2. 在 **Customize → Plugins → Add marketplace** 輸入 `Gogolook-Inc/agent-looker-mcp-plugins-internal`，依畫面提示連結 GitHub，並授權 Claude GitHub App 存取該 repo。
+3. 安裝對應環境的 plugin：
+
+| Marketplace | Plugin | Branch | API |
+|---|---|---|---|
+| `agent-looker`（這個 repo） | `agent-looker-for-claude-cowork` | `production`（預設） | `https://api.agentlooker.ai/mcp` |
+| `agent-looker-internal` | `agent-looker-for-claude-cowork-staging` | `staging` | `https://api-staging.agentlooker.ai/mcp` |
+| `agent-looker-internal` | `agent-looker-for-claude-cowork-develop` | `develop` | `https://api-develop.agentlooker.ai/mcp` |
+
+測試用的兩個 plugin 就是這個 repo 的 `staging`、`develop` branch 上的 `plugins/claude-cowork`，內容不另外維護。
+
+只能裝其中一個。三個 plugin 註冊的 MCP server 都叫 `agent-looker`，同時裝兩個會互相衝突。要換環境，先解除安裝目前的再裝另一個。
 
 > `.mcp.json` 是 branch 之間唯一不同的檔案，而且不需要手動改。[sync workflow](../../.github/workflows/sync.yml) 會讓 `.mcp.json` 與目標 branch 不符的 pull request 失敗，每次 push 也會把檔案改寫成該 branch 的 API 並自動 commit。
 
@@ -120,7 +128,7 @@ skills/
 | PostToolUse 內容掃描 | 直接呼叫 API，透過 context 警告 | 注入規則；由 Claude 呼叫 MCP skill |
 | 安裝方式 | `claude plugin` CLI + `bin/setup.mjs` | 只用 Cowork 介面 |
 | 認證方式 | Device flow；token 存在 `~/.claude/settings.json` 的 `env`，名稱為 `claude-code-cli_<主機名稱>` | 從 Connectors 分頁走 OAuth 2.1 登入 |
-| 切換環境 | `AGENT_LOOKER_MCP_URL` 環境變數 / `--mcp-url` | 安裝對應的 marketplace entry |
+| 切換環境 | `AGENT_LOOKER_MCP_URL` 環境變數 / `--mcp-url` | 安裝對應環境的 plugin |
 | 設定存放 | `~/.claude/`（與 Claude Code CLI 共用） | Claude Desktop 自己的儲存空間（`Claude-3p`），與 `~/.claude/` 分開 |
 | 需要 Node.js | 是（用於 hook scripts） | 否 |
 

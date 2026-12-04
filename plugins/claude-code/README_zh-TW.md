@@ -109,6 +109,8 @@ node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.m
 
 ### 切換到其他環境（staging / develop）
 
+> Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
+
 Plugin 預設連 production。API endpoint 由單一環境變數 `AGENT_LOOKER_MCP_URL` 決定，MCP server 設定、兩個 hook 和 setup script 都讀同一個值。要切換環境，執行 setup 時帶參數即可：
 
 ```bash

@@ -29,6 +29,8 @@ Sign-in and the remaining steps are in each plugin's README.
 
 ## Environments
 
+> The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
+
 Branch == environment. The `production`, `staging` and `develop` branches each carry their own MCP URL, and `production` is the default branch.
 
 | Branch | API |
@@ -42,7 +44,7 @@ How a tester picks an environment depends on what the platform allows:
 | Platform | How to install staging / develop |
 |---|---|
 | Claude Code | The endpoint is the `AGENT_LOOKER_MCP_URL` variable: `setup.mjs --mcp-url <url>`. The built-in default is production on every branch. |
-| Claude Cowork | Install the `agent-looker-for-claude-cowork-staging` or `-develop` marketplace entry. Each one is the `plugins/claude-cowork` directory of that branch. |
+| Claude Cowork | Add the testers-only marketplace `Gogolook-Inc/agent-looker-mcp-plugins-internal` and install `agent-looker-for-claude-cowork-staging` or `-develop`. Each one is the `plugins/claude-cowork` directory of that branch. The marketplace in this repo lists production only. |
 | ChatGPT | Enter `staging` or `develop` as the Git ref when adding the marketplace. |
 | Hermes | `--ref <commit SHA of the branch head>`, or `hermes agent-looker login --mcp-url <url>` without reinstalling. |
 

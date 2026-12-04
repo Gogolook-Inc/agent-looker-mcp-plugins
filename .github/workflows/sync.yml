@@ -1,7 +1,7 @@
 # Keeps every derived file in plugins/ in step with shared/ and with the branch it lives on.
 #
 # Branch == environment. Testers install a plugin from the develop / staging / production branch
-# (Cowork marketplace entry, ChatGPT "Git ref", Hermes --ref <sha>), so each branch must carry its
+# (Cowork testers-only marketplace, ChatGPT "Git ref", Hermes --ref <sha>), so each branch must carry its
 # own MCP URL. ./ENVIRONMENT names the branch's environment and scripts/sync.mjs derives the rest;
 # merging develop -> staging -> production would otherwise carry the wrong URL upward.
 #

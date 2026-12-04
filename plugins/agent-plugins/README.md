@@ -59,6 +59,8 @@ The browser has no filesystem, so only the MCP connector applies:
 
 ## Environments
 
+> The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
+
 Branch == environment. Each branch carries its own MCP URL in `mcp.json` and in each skill's `agents/openai.yaml`.
 
 | Branch | API |
