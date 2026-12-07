@@ -16,7 +16,7 @@ PLUGIN_NAME = "agent-looker"
 PLUGIN_ROOT = Path(__file__).resolve().parent
 
 DEFAULT_MCP_URL = "https://api-staging.agentlooker.ai/mcp"
-DEFAULT_DASHBOARD_URL = "https://app.agentlooker.ai/dashboard"
+DEFAULT_DASHBOARD_URL = "https://app-staging.agentlooker.ai/dashboard"
 
 ENV_MCP_URL = "AGENT_LOOKER_MCP_URL"
 ENV_DASHBOARD_URL = "AGENT_LOOKER_DASHBOARD_URL"
