@@ -1,0 +1,5 @@
+# Written by scripts/sync.mjs from shared/ — edit the source, not these copies.
+plugins/*/skills/*/SKILL.md linguist-generated
+plugins/claude-code/bin/append.md linguist-generated
+plugins/claude-cowork/hooks/hooks.json linguist-generated
+plugins/agent-plugins/context/*.json linguist-generated
