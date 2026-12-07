@@ -128,7 +128,7 @@ skills/
 | PostToolUse 內容掃描 | 直接呼叫 API，透過 context 警告 | 注入規則；由 Claude 呼叫 MCP skill |
 | 安裝方式 | `claude plugin` CLI + `bin/setup.mjs` | 只用 Cowork 介面 |
 | 認證方式 | Device flow；token 存在 `~/.claude/settings.json` 的 `env`，名稱為 `claude-code-cli_<主機名稱>` | 從 Connectors 分頁走 OAuth 2.1 登入 |
-| 切換環境 | `AGENT_LOOKER_MCP_URL` 環境變數 / `--mcp-url` | 安裝對應環境的 plugin |
+| 切換環境 | 加入該分支的 marketplace（`@staging`）；`--mcp-url` 可覆寫 endpoint | 安裝對應環境的 plugin |
 | 設定存放 | `~/.claude/`（與 Claude Code CLI 共用） | Claude Desktop 自己的儲存空間（`Claude-3p`），與 `~/.claude/` 分開 |
 | 需要 Node.js | 是（用於 hook scripts） | 否 |
 

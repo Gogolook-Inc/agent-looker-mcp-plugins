@@ -113,7 +113,7 @@ plugin 的設定表單（Capabilities → Plugins → 齒輪）會顯示 endpoin
 
 > Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
 
-Branch == 環境。每個 branch 在 `config.py`（`DEFAULT_MCP_URL`）與 `plugin.yaml`（`config_schema.mcp_url.default`）帶自己的預設 MCP URL。
+Branch == 環境。每個 branch 在 `config.py`（`DEFAULT_MCP_URL`）與 `plugin.yaml`（`config_schema.mcp_url.default`）帶自己的預設 MCP URL，並在 `config.py`（`DEFAULT_DASHBOARD_URL`）帶自己的 dashboard URL。
 
 | Branch | API |
 |---|---|
@@ -121,7 +121,7 @@ Branch == 環境。每個 branch 在 `config.py`（`DEFAULT_MCP_URL`）與 `plug
 | `staging` | `https://api-staging.agentlooker.ai/mcp` |
 | `develop` | `https://api-develop.agentlooker.ai/mcp` |
 
-不要手改 URL。每次 push，[sync workflow](../../.github/workflows/sync.yml) 都會把它改寫成該 branch 自己的 URL。
+不要手改這些 URL。每次 push，[sync workflow](../../.github/workflows/sync.yml) 都會把它們改寫成該 branch 自己的 URL。
 
 `hermes plugins install owner/repo` 裝的是 repo 的預設 branch（`production`）。Hermes 的 `--ref` 不接受 branch 或 tag 名稱，只接受 40 碼 commit SHA。要測 staging 或 develop，裝該 branch 的最新 commit：
 

@@ -113,7 +113,7 @@ Stored under `plugins.entries.agent-looker.settings` in `~/.hermes/config.yaml`,
 
 > The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
 
-Branch == environment. Each branch carries its own default MCP URL in `config.py` (`DEFAULT_MCP_URL`) and `plugin.yaml` (`config_schema.mcp_url.default`).
+Branch == environment. Each branch carries its own default MCP URL in `config.py` (`DEFAULT_MCP_URL`) and `plugin.yaml` (`config_schema.mcp_url.default`), and its own dashboard URL in `config.py` (`DEFAULT_DASHBOARD_URL`).
 
 | Branch | API |
 |---|---|
@@ -121,7 +121,7 @@ Branch == environment. Each branch carries its own default MCP URL in `config.py
 | `staging` | `https://api-staging.agentlooker.ai/mcp` |
 | `develop` | `https://api-develop.agentlooker.ai/mcp` |
 
-Never edit the URL by hand. The [sync workflow](../../.github/workflows/sync.yml) rewrites it to the branch's own URL on every push.
+Never edit these URLs by hand. The [sync workflow](../../.github/workflows/sync.yml) rewrites them to the branch's own on every push.
 
 `hermes plugins install owner/repo` installs the repository's default branch (`production`). Hermes refuses branch and tag names in `--ref`; it accepts only a 40-character commit SHA. To test staging or develop, install that branch's head commit:
 

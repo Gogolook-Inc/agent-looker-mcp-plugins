@@ -16,7 +16,6 @@ import {
   SETTINGS_PATH,
   CFG_PATH,
   MCP_URL as CURRENT_MCP_URL,
-  DASHBOARD_URL as CURRENT_DASHBOARD_URL,
   MCP_TOKEN as CURRENT_TOKEN,
 } from "../lib/config.mjs";
 
@@ -46,17 +45,20 @@ function parseArgs(argv) {
 const cliArgs = parseArgs(process.argv);
 
 // ── Resolve MCP / Dashboard URLs ────────────────────────────────────────────
-// CLI flag wins; otherwise whatever is already configured (settings.json env,
-// legacy ~/.agent-looker.cfg) or the production default. The two are
-// independent: api.* and app.* are different hosts, so switching --mcp-url
-// does not move the dashboard. Pass --dashboard-url alongside it.
+// CLI flag wins; otherwise the default of the branch this plugin was installed
+// from (branch == environment). An endpoint stored by an earlier setup is not
+// carried over: Claude Code injects settings.json env into the session that
+// runs this script, so a stale value would be indistinguishable from a deliberate
+// one, and the install would stay on the old environment after switching branches.
+// The two URLs are independent: api.* and app.* are different hosts, so a custom
+// --mcp-url does not move the dashboard. Pass --dashboard-url alongside it.
 
-const MCP_URL = cliArgs.mcpUrl ?? CURRENT_MCP_URL;
-const DASHBOARD_URL = cliArgs.dashboardUrl ?? CURRENT_DASHBOARD_URL;
+const MCP_URL = cliArgs.mcpUrl ?? DEFAULT_MCP_URL;
+const DASHBOARD_URL = cliArgs.dashboardUrl ?? DEFAULT_DASHBOARD_URL;
 
 // ── settings.json env helpers ───────────────────────────────────────────────
 // Claude Code injects ~/.claude/settings.json "env" into every session, and the
-// plugin's .mcp.json expands ${AGENT_LOOKER_MCP_URL:-<prod>} / ${AGENT_LOOKER_API_TOKEN}
+// plugin's .mcp.json expands ${AGENT_LOOKER_MCP_URL:-<branch default>} / ${AGENT_LOOKER_API_TOKEN}
 // from it. Writing here is what makes the endpoint switch actually take effect;
 // the plugin cache directory is ephemeral and must not be edited.
 
@@ -230,8 +232,9 @@ async function deviceFlow() {
 
 // ── Main ────────────────────────────────────────────────────────────────────
 
-if (MCP_URL !== DEFAULT_MCP_URL) {
-  console.log(`Using MCP endpoint: ${MCP_URL}`);
+console.log(`Using MCP endpoint: ${MCP_URL}`);
+if (!cliArgs.mcpUrl && CURRENT_MCP_URL !== DEFAULT_MCP_URL) {
+  console.log(`  (replaces the stored endpoint ${CURRENT_MCP_URL}; pass --mcp-url to use another one)`);
 }
 
 let result;
@@ -254,9 +257,9 @@ if (!skipAuth) {
 }
 
 // ── 1. Write token + endpoint to ~/.claude/settings.json env ────────────────
-// Only non-default URLs are stored, so the plugin's built-in production default
-// stays in charge for everyone else. Passing the production URL explicitly
-// therefore resets a previous override.
+// Only URLs that differ from this branch's defaults are stored, so the built-in
+// defaults stay in charge otherwise. Running setup without flags therefore
+// clears a previous override.
 
 updateSettingsEnv((env) => {
   env[ENV_TOKEN] = result.token;
@@ -304,14 +307,11 @@ if (result.email) {
   console.log(`✓ Logged in as ${result.email}`);
 }
 
-if (MCP_URL !== DEFAULT_MCP_URL) {
-  console.log(`✓ MCP endpoint: ${MCP_URL}`);
-}
-if (DASHBOARD_URL !== DEFAULT_DASHBOARD_URL) {
-  console.log(`✓ Dashboard:    ${DASHBOARD_URL}`);
-} else if (MCP_URL !== DEFAULT_MCP_URL) {
-  console.log(`! Dashboard still points at production (${DASHBOARD_URL}).`);
-  console.log(`  Pass --dashboard-url or set ${ENV_DASHBOARD_URL} if this environment has its own.`);
+console.log(`✓ MCP endpoint: ${MCP_URL}`);
+console.log(`✓ Dashboard:    ${DASHBOARD_URL}`);
+if (MCP_URL !== DEFAULT_MCP_URL && DASHBOARD_URL === DEFAULT_DASHBOARD_URL) {
+  console.log(`! The dashboard is still this plugin's default, not the one of the endpoint you passed.`);
+  console.log(`  Pass --dashboard-url if that endpoint has its own.`);
 }
 
 console.log("");
