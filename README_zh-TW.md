@@ -27,6 +27,16 @@ hermes plugins install Gogolook-Inc/agent-looker-mcp-plugins/plugins/hermes --en
 
 登入與後續步驟見各 plugin 的 README。
 
+### 讓你的 Agent 自己安裝
+
+[AGENT_INSTALL.md](AGENT_INSTALL.md) 是寫給 AI Agent 看的同一份安裝流程：怎麼判斷該裝哪個 plugin、哪些步驟它能自己執行、哪些要交給你操作，以及裝完怎麼驗證。把下面這段貼給你的 Agent：
+
+```
+Please install the Agent Looker plugin for the agent you are running in.
+
+Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
+```
+
 ## 環境
 
 > Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
@@ -58,6 +68,7 @@ Pull request 只檢查副本有沒有跟 `shared/` 脫節，不檢查 URL：升�
 .claude-plugin/marketplace.json   # Claude Code + Claude Cowork 的 marketplace
 .agents/plugins/marketplace.json  # Agent Plugins 的 marketplace（ChatGPT）
 ENVIRONMENT                       # production | staging | develop，分支之間唯一不同的值
+AGENT_INSTALL.md                  # 寫給 AI Agent 看的安裝指南，讓它代使用者安裝
 shared/                           # 各平台共用內容的唯一來源
   environments.json               #   環境 -> MCP URL
   skills/<name>/SKILL.md          #   skill 內容（Agent Plugins、Hermes）
