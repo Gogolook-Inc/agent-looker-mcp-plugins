@@ -1,0 +1,61 @@
+# Keeps every derived file in plugins/ in step with shared/ and with the branch it lives on.
+#
+# Branch == environment. Testers install a plugin from the develop / staging / production branch
+# (Cowork testers-only marketplace, ChatGPT "Git ref", Hermes --ref <sha>), so each branch must carry its
+# own MCP URL. ./ENVIRONMENT names the branch's environment and scripts/sync.mjs derives the rest;
+# merging develop -> staging -> production would otherwise carry the wrong URL upward.
+#
+#   pull_request  -> check only: fail if a copy generated from shared/ is stale. The environment is
+#                    not checked here: a release pull request (develop -> staging -> production)
+#                    carries the URLs of the branch it comes from, by design.
+#   push          -> auto-fix: run the sync for this branch and commit whatever changed. This is the
+#                    step that gives each branch its own environment.
+#
+# The fix commit carries no "[skip ci]": pushes made with GITHUB_TOKEN never start another workflow
+# run anyway, and GitHub reads skip markers from the whole head commit message, so a later merge
+# commit whose body lists "chore: ... [skip ci]" would silently skip the run on the branch it was
+# merged into (agent-looker-for-hermes production once kept the staging URL this way).
+name: Sync derived plugin files
+
+on:
+  pull_request:
+    branches: [develop, staging, production]
+  push:
+    branches: [develop, staging, production]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      # Only read on push, where the branch name is the environment.
+      TARGET_ENV: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full ref so we can push the fix back on the push event.
+          ref: ${{ github.event_name == 'push' && github.ref_name || '' }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check derived files
+        if: github.event_name == 'pull_request'
+        run: node scripts/sync.mjs --check --any-env
+
+      - name: Sync derived files
+        if: github.event_name == 'push'
+        run: node scripts/sync.mjs --env "$TARGET_ENV"
+
+      - name: Commit the fix
+        if: github.event_name == 'push'
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "nothing to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: sync derived plugin files for $TARGET_ENV"
+          git push
