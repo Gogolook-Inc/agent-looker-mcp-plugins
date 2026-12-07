@@ -82,12 +82,6 @@ claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins
 claude plugin install agent-looker-for-claude-code@agent-looker
 ```
 
-To install a pre-release version, specify the branch:
-
-```bash
-claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@develop
-```
-
 #### 2. Authenticate
 
 After installing the plugin, run the setup script to authenticate:
@@ -107,23 +101,41 @@ Re-running setup on the same machine reuses the existing token; a different mach
 
 Then **restart Claude Code** to activate.
 
-### Pointing at another environment (staging / develop)
+### Installing another environment (staging / develop)
 
 > The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
 
-The plugin defaults to production. The endpoint is a single environment variable, `AGENT_LOOKER_MCP_URL`, which the MCP server config, both hooks, and the setup script all read. To switch, pass it to setup once:
+Branch == environment. Each branch's plugin carries its own defaults, in `lib/config.mjs` and `.mcp.json`:
+
+| Branch | MCP endpoint | Dashboard |
+|---|---|---|
+| `production` | `https://api.agentlooker.ai/mcp` | `https://app.agentlooker.ai/dashboard` |
+| `staging` | `https://api-staging.agentlooker.ai/mcp` | `https://app-staging.agentlooker.ai/dashboard` |
+| `develop` | `https://api-develop.agentlooker.ai/mcp` | `https://app-develop.agentlooker.ai/dashboard` |
+
+Never edit these URLs by hand. The [sync workflow](../../.github/workflows/sync.yml) rewrites them to the branch's own on every push.
+
+To install an environment, add the marketplace at its branch and run setup without flags:
 
 ```bash
-node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs --mcp-url https://api-staging.agentlooker.ai/mcp
+claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@staging
+claude plugin install agent-looker-for-claude-code@agent-looker
+node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs
 ```
 
-This stores the override in `~/.claude/settings.json` under `env` and authenticates against that environment. The device-auth URL is derived from it. The dashboard lives on a different host, so pass `--dashboard-url` (or set `AGENT_LOOKER_DASHBOARD_URL`) when the environment has its own; the default is `https://app.agentlooker.ai/dashboard`. Run setup again with the production URL to go back to the default.
+Setup prints `Using MCP endpoint: <url>` first, signs in to that endpoint, and clears an endpoint that an earlier setup stored. Switching to another branch therefore needs nothing else.
 
-You can also set the variable yourself instead of using the flag:
+The marketplace can be added from one branch at a time. If it was added from another branch before, `claude plugin marketplace add` fails with "its source doesn't match". Remove it first with `claude plugin marketplace remove agent-looker`, which also uninstalls the plugin, then run the three commands above.
 
-```json
-{ "env": { "AGENT_LOOKER_MCP_URL": "https://api-staging.agentlooker.ai/mcp" } }
+#### Overriding the endpoint
+
+The endpoint is also a single environment variable, `AGENT_LOOKER_MCP_URL`, which the MCP server config, both hooks, and the setup script all read. To point the installed plugin at another backend without changing branches, pass it to setup:
+
+```bash
+node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs --mcp-url https://api-staging.agentlooker.ai/mcp --dashboard-url https://app-staging.agentlooker.ai/dashboard
 ```
+
+This stores the override in `~/.claude/settings.json` under `env` and authenticates against that endpoint. The dashboard lives on a different host, so pass `--dashboard-url` alongside it. Run setup again without flags to go back to the branch's defaults.
 
 ## Uninstall
 

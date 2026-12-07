@@ -82,12 +82,6 @@ claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins
 claude plugin install agent-looker-for-claude-code@agent-looker
 ```
 
-如需安裝非穩定版本，可以指定分支：
-
-```bash
-claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@develop
-```
-
 #### 2. 認證
 
 安裝 plugin 後，執行 setup script 進行認證：
@@ -107,23 +101,41 @@ node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.m
 
 完成後**重新啟動 Claude Code** 即可生效。
 
-### 切換到其他環境（staging / develop）
+### 安裝其他環境（staging / develop）
 
 > Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
 
-Plugin 預設連 production。API endpoint 由單一環境變數 `AGENT_LOOKER_MCP_URL` 決定，MCP server 設定、兩個 hook 和 setup script 都讀同一個值。要切換環境，執行 setup 時帶參數即可：
+分支 = 環境。每個分支的 plugin 在 `lib/config.mjs` 與 `.mcp.json` 帶自己的預設值：
+
+| 分支 | MCP endpoint | Dashboard |
+|---|---|---|
+| `production` | `https://api.agentlooker.ai/mcp` | `https://app.agentlooker.ai/dashboard` |
+| `staging` | `https://api-staging.agentlooker.ai/mcp` | `https://app-staging.agentlooker.ai/dashboard` |
+| `develop` | `https://api-develop.agentlooker.ai/mcp` | `https://app-develop.agentlooker.ai/dashboard` |
+
+不要手改這些 URL。每次 push，[sync workflow](../../.github/workflows/sync.yml) 都會把它們改寫成該分支自己的 URL。
+
+要安裝某個環境，加入該分支的 marketplace，再執行不帶參數的 setup：
 
 ```bash
-node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs --mcp-url https://api-staging.agentlooker.ai/mcp
+claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@staging
+claude plugin install agent-looker-for-claude-code@agent-looker
+node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs
 ```
 
-這會把設定寫進 `~/.claude/settings.json` 的 `env`，並對該環境進行認證。認證用的網址會從這個值推導，但 dashboard 在不同的 host，該環境有自己的 dashboard 時請一併帶 `--dashboard-url`（或設 `AGENT_LOOKER_DASHBOARD_URL`），預設是 `https://app.agentlooker.ai/dashboard`。要切回預設，用 production 網址再跑一次 setup 即可。
+Setup 會先印出 `Using MCP endpoint: <url>`，對該 endpoint 進行認證，並清掉先前 setup 存下的 endpoint，所以換分支不需要其他動作。
 
-也可以不透過參數，直接自己設定變數：
+Marketplace 一次只能來自一個分支。先前若從別的分支加入過，`claude plugin marketplace add` 會以「its source doesn't match」失敗。請先執行 `claude plugin marketplace remove agent-looker`（會一併解除安裝 plugin），再跑上面三行指令。
 
-```json
-{ "env": { "AGENT_LOOKER_MCP_URL": "https://api-staging.agentlooker.ai/mcp" } }
+#### 覆寫 endpoint
+
+Endpoint 同時也是單一環境變數 `AGENT_LOOKER_MCP_URL`，MCP server 設定、兩個 hook 和 setup script 都讀同一個值。要在不換分支的情況下把已安裝的 plugin 指到另一個後端，執行 setup 時帶參數：
+
+```bash
+node ~/.claude/plugins/marketplaces/agent-looker/plugins/claude-code/bin/setup.mjs --mcp-url https://api-staging.agentlooker.ai/mcp --dashboard-url https://app-staging.agentlooker.ai/dashboard
 ```
+
+這會把覆寫值寫進 `~/.claude/settings.json` 的 `env`，並對該 endpoint 進行認證。Dashboard 在不同的 host，請一併帶 `--dashboard-url`。要回到分支的預設值，再執行一次不帶參數的 setup 即可。
 
 ## 解除安裝
 
