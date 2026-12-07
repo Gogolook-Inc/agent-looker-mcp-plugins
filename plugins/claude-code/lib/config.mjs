@@ -2,8 +2,10 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 
-// Production defaults. The API and the web dashboard live on different hosts
-// (api.* vs app.*), so the dashboard URL is its own setting, never derived.
+// Defaults of this branch's environment (branch == environment). Never edit them by hand:
+// scripts/sync.mjs rewrites both, here and in .mcp.json, from shared/environments.json.
+// The API and the web dashboard live on different hosts (api.* vs app.*), so the dashboard
+// URL is its own setting, never derived.
 export const DEFAULT_MCP_URL = "https://api.agentlooker.ai/mcp";
 export const DEFAULT_DASHBOARD_URL = "https://app.agentlooker.ai/dashboard";
 

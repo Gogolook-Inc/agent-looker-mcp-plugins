@@ -134,7 +134,7 @@ skills/
 | PostToolUse content scan | Calls API directly, warns via context | Injects rules; Claude calls MCP skill |
 | Install | `claude plugin` CLI + `bin/setup.mjs` | Cowork UI only |
 | Authentication | Device flow; token stored in `~/.claude/settings.json` `env`, named `claude-code-cli_<hostname>` | OAuth 2.1 sign-in from the Connectors tab |
-| Switching environment | `AGENT_LOOKER_MCP_URL` env var / `--mcp-url` | Install the plugin for that environment |
+| Switching environment | Add the marketplace at that branch (`@staging`); `--mcp-url` overrides the endpoint | Install the plugin for that environment |
 | Config storage | `~/.claude/` (shared with Claude Code CLI) | Claude Desktop's own storage (`Claude-3p`), separate from `~/.claude/` |
 | Node.js required | Yes (for hook scripts) | No |
 

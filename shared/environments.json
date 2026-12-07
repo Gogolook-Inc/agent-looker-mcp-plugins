@@ -1,5 +1,5 @@
 {
-  "production": { "mcpUrl": "https://api.agentlooker.ai/mcp" },
-  "staging": { "mcpUrl": "https://api-staging.agentlooker.ai/mcp" },
-  "develop": { "mcpUrl": "https://api-develop.agentlooker.ai/mcp" }
+  "production": { "mcpUrl": "https://api.agentlooker.ai/mcp", "dashboardUrl": "https://app.agentlooker.ai/dashboard" },
+  "staging": { "mcpUrl": "https://api-staging.agentlooker.ai/mcp", "dashboardUrl": "https://app-staging.agentlooker.ai/dashboard" },
+  "develop": { "mcpUrl": "https://api-develop.agentlooker.ai/mcp", "dashboardUrl": "https://app-develop.agentlooker.ai/dashboard" }
 }

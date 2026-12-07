@@ -16,7 +16,7 @@
 // What is derived:
 //   skills   shared/skills/<name>/SKILL[.<variant>].md  ->  plugins/<platform>/skills/<name>/SKILL.md
 //   rules    shared/rules/*.md                          ->  the platform's hook / context files
-//   env      the MCP URL of the current environment     ->  the files listed in `pin`
+//   env      the MCP and dashboard URLs of the current environment  ->  the files listed in `pin`
 //
 // Node >= 18, standard library only.
 
@@ -26,7 +26,12 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = "ENVIRONMENT";
-const MCP_URL_RE = /https:\/\/api[a-z.-]*\.agentlooker\.ai\/mcp/g;
+// The two URLs that differ per environment, as they appear in pinned files. A pinned file may hold
+// either or both; every match is rewritten to the current environment's value.
+const ENV_URLS = [
+  { key: "mcpUrl", re: /https:\/\/api[a-z.-]*\.agentlooker\.ai\/mcp/g },
+  { key: "dashboardUrl", re: /https:\/\/app[a-z.-]*\.agentlooker\.ai\/dashboard/g },
+];
 
 const hookPayload = (event, text, indent) =>
   JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } }, null, indent);
@@ -41,14 +46,14 @@ function coworkHookCommand(event, text) {
   return `printf '%s\n' '${payload}'`;
 }
 
-// `pin` lists the files whose MCP URL follows the branch environment. `{skill}` expands to every skill.
+// `pin` lists the files whose environment URLs follow the branch. `{skill}` expands to every skill.
 const PLATFORMS = {
   "claude-code": {
     dir: "plugins/claude-code",
     skillVariant: "claude",
-    // No pin: the endpoint is the AGENT_LOOKER_MCP_URL variable at runtime, and the built-in
-    // default stays production on every branch.
-    pin: [],
+    // The endpoint is still the AGENT_LOOKER_MCP_URL variable at runtime; what is pinned is the
+    // default that applies when the variable is unset, in the hooks / setup and in the MCP entry.
+    pin: ["lib/config.mjs", ".mcp.json"],
     generate: ({ rules }) => ({
       "bin/append.md": `<!-- BEGIN:agent-looker-security -->\n${rules.claude}\n<!-- END:agent-looker-security -->`,
     }),
@@ -128,7 +133,15 @@ function main() {
   if (!args.anyEnv && (!env || !environments[env])) {
     throw new Error(`unknown environment "${env}" — expected one of: ${Object.keys(environments).join(", ")}`);
   }
+  for (const [name, values] of Object.entries(environments)) {
+    for (const { key, re } of ENV_URLS) {
+      if (!new RegExp(`^${re.source}$`).test(values[key] ?? "")) {
+        throw new Error(`shared/environments.json: "${name}" has no valid ${key}`);
+      }
+    }
+  }
   const mcpUrl = env && environments[env].mcpUrl;
+  const pinEnv = (text) => ENV_URLS.reduce((out, { key, re }) => out.replace(re, environments[env][key]), text);
 
   const skills = subdirs("shared/skills");
   const rules = Object.fromEntries(
@@ -156,8 +169,8 @@ function main() {
     for (const rel of pinned) {
       if (!exists(at(rel))) { problems.push(`${at(rel)} is listed in pin but does not exist`); continue; }
       const text = read(at(rel));
-      if (!text.match(MCP_URL_RE)) { problems.push(`${at(rel)} is listed in pin but contains no Agent Looker MCP URL`); continue; }
-      if (env) wanted.set(at(rel), text.replace(MCP_URL_RE, mcpUrl));
+      if (!ENV_URLS.some(({ re }) => text.match(re))) { problems.push(`${at(rel)} is listed in pin but contains no Agent Looker MCP or dashboard URL`); continue; }
+      if (env) wanted.set(at(rel), pinEnv(text));
     }
   }
 
