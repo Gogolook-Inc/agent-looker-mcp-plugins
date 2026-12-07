@@ -27,6 +27,16 @@ hermes plugins install Gogolook-Inc/agent-looker-mcp-plugins/plugins/hermes --en
 
 Sign-in and the remaining steps are in each plugin's README.
 
+### Let your agent install it
+
+[AGENT_INSTALL.md](AGENT_INSTALL.md) is the same install written for an AI agent: how it works out which plugin fits, which steps it can run itself, which ones it has to hand to you, and how to verify the result. Paste this into the agent:
+
+```
+Please install the Agent Looker plugin for the agent you are running in.
+
+Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
+```
+
 ## Environments
 
 > The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
@@ -58,6 +68,7 @@ A pull request is checked only for copies that are out of step with `shared/`. I
 .claude-plugin/marketplace.json   # Claude Code + Claude Cowork marketplace
 .agents/plugins/marketplace.json  # Agent Plugins marketplace (ChatGPT)
 ENVIRONMENT                       # production | staging | develop — the one value that differs per branch
+AGENT_INSTALL.md                  # install guide written for an AI agent that installs on its user's behalf
 shared/                           # single source for everything the platforms have in common
   environments.json               #   environment -> MCP URL
   skills/<name>/SKILL.md          #   skill text (Agent Plugins, Hermes)
