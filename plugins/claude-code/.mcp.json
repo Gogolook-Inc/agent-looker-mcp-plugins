@@ -2,7 +2,7 @@
   "mcpServers": {
     "agent-looker": {
       "type": "http",
-      "url": "${AGENT_LOOKER_MCP_URL:-https://api-develop.agentlooker.ai/mcp}",
+      "url": "${AGENT_LOOKER_MCP_URL:-https://api-staging.agentlooker.ai/mcp}",
       "headers": {
         "Authorization": "Bearer ${AGENT_LOOKER_API_TOKEN}"
       }
