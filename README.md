@@ -41,24 +41,24 @@ Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AG
 
 > The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
 
-Branch == environment. The `production`, `staging` and `develop` branches each carry their own MCP URL, and `production` is the default branch.
+Branch == environment. The `production`, `staging` and `develop` branches each carry their own MCP and dashboard URLs, and `production` is the default branch.
 
-| Branch | API |
-|---|---|
-| `production` | `https://api.agentlooker.ai/mcp` |
-| `staging` | `https://api-staging.agentlooker.ai/mcp` |
-| `develop` | `https://api-develop.agentlooker.ai/mcp` |
+| Branch | API | Dashboard |
+|---|---|---|
+| `production` | `https://api.agentlooker.ai/mcp` | `https://app.agentlooker.ai/dashboard` |
+| `staging` | `https://api-staging.agentlooker.ai/mcp` | `https://app-staging.agentlooker.ai/dashboard` |
+| `develop` | `https://api-develop.agentlooker.ai/mcp` | `https://app-develop.agentlooker.ai/dashboard` |
 
 How a tester picks an environment depends on what the platform allows:
 
 | Platform | How to install staging / develop |
 |---|---|
-| Claude Code | The endpoint is the `AGENT_LOOKER_MCP_URL` variable: `setup.mjs --mcp-url <url>`. The built-in default is production on every branch. |
+| Claude Code | Add the marketplace at that branch, `claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@staging`, then install and run `setup.mjs` without flags. Each branch's plugin defaults to its own endpoint; `setup.mjs --mcp-url <url>` overrides it. |
 | Claude Cowork | Add the testers-only marketplace `Gogolook-Inc/agent-looker-mcp-plugins-internal` and install `agent-looker-for-claude-cowork-staging` or `-develop`. Each one is the `plugins/claude-cowork` directory of that branch. The marketplace in this repo lists production only. |
 | ChatGPT | Enter `staging` or `develop` as the Git ref when adding the marketplace. |
-| Hermes | `--ref <commit SHA of the branch head>`, or `hermes agent-looker login --mcp-url <url>` without reinstalling. |
+| Hermes | Install the branch head with `--ref <commit SHA>`, then `hermes agent-looker login`. Or `hermes agent-looker login --mcp-url <url>` without reinstalling. |
 
-`ENVIRONMENT` at the repo root names the environment of the branch you are on. Everything else follows from it: `scripts/sync.mjs` writes that environment's URL into the files each platform reads. Never edit those URLs by hand. On every push to one of the three branches the [sync workflow](.github/workflows/sync.yml) re-runs the sync for that branch and commits the result, so promoting develop → staging → production cannot carry the wrong URL upward.
+`ENVIRONMENT` at the repo root names the environment of the branch you are on. Everything else follows from it: `scripts/sync.mjs` writes that environment's URLs into the files each platform reads. Never edit those URLs by hand. On every push to one of the three branches the [sync workflow](.github/workflows/sync.yml) re-runs the sync for that branch and commits the result, so promoting develop → staging → production cannot carry the wrong URL upward.
 
 A pull request is checked only for copies that are out of step with `shared/`. Its URLs are not checked: a release pull request (develop → staging, staging → production) carries the URLs of the branch it comes from until it is merged. Merge release pull requests with a merge commit, not a squash; after a squash the next release conflicts on every file that holds a URL.
 
@@ -70,7 +70,7 @@ A pull request is checked only for copies that are out of step with `shared/`. I
 ENVIRONMENT                       # production | staging | develop — the one value that differs per branch
 AGENT_INSTALL.md                  # install guide written for an AI agent that installs on its user's behalf
 shared/                           # single source for everything the platforms have in common
-  environments.json               #   environment -> MCP URL
+  environments.json               #   environment -> MCP URL and dashboard URL
   skills/<name>/SKILL.md          #   skill text (Agent Plugins, Hermes)
   skills/<name>/SKILL.claude.md   #   Claude variant of the same skill (Claude Code, Claude Cowork)
   rules/claude.md                 #   the five security rules injected on Claude
@@ -92,7 +92,7 @@ Each platform installs only its own `plugins/<platform>/` directory, so a plugin
 | Hooks, manifests, CLI of one platform | `plugins/<platform>/` directly | nothing |
 | Add a skill | new `shared/skills/<name>/` (for Agent Plugins also add `plugins/agent-plugins/skills/<name>/agents/openai.yaml`) | `node scripts/sync.mjs` |
 
-Generated files, which you should not edit: `plugins/*/skills/*/SKILL.md`, `plugins/claude-code/bin/append.md`, `plugins/claude-cowork/hooks/hooks.json`, `plugins/agent-plugins/context/*.json`, and the MCP URL inside the files listed under `pin` in `scripts/sync.mjs`.
+Generated files, which you should not edit: `plugins/*/skills/*/SKILL.md`, `plugins/claude-code/bin/append.md`, `plugins/claude-cowork/hooks/hooks.json`, `plugins/agent-plugins/context/*.json`, and the MCP and dashboard URLs inside the files listed under `pin` in `scripts/sync.mjs`.
 
 ### Platform-specific text inside a shared skill
 
@@ -139,7 +139,7 @@ Improving an existing skill takes the same path: edit the file under `shared/ski
 Any agent platform that can connect to an MCP server can have an Agent Looker connector. Opening an issue first that describes how the platform loads plugins, hooks and MCP servers makes the review faster.
 
 1. Add `plugins/<platform>/` with the platform's own manifest, its MCP connection, any hooks, and a `README.md` that covers install and sign-in.
-2. Register the platform under `PLATFORMS` in `scripts/sync.mjs`: `dir`, `pin` (the files that contain the MCP URL), and optionally `skillVariant` and `generate` (files derived from `shared/rules/`). The script then copies every shared skill into `plugins/<platform>/skills/`.
+2. Register the platform under `PLATFORMS` in `scripts/sync.mjs`: `dir`, `pin` (the files that contain the MCP or dashboard URL), and optionally `skillVariant` and `generate` (files derived from `shared/rules/`). The script then copies every shared skill into `plugins/<platform>/skills/`.
 3. If the platform reads a marketplace file from the repo root, add it there.
 4. Add the platform to the tables at the top of this README and under [Environments](#environments), then run `node scripts/sync.mjs`.
 

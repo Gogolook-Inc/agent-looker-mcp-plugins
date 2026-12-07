@@ -41,22 +41,22 @@ Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AG
 
 > Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
 
-分支 = 環境。`production`、`staging`、`develop` 三個分支各自帶自己的 MCP URL，預設分支是 `production`。
+分支 = 環境。`production`、`staging`、`develop` 三個分支各自帶自己的 MCP URL 與 dashboard URL，預設分支是 `production`。
 
-| 分支 | API |
-|---|---|
-| `production` | `https://api.agentlooker.ai/mcp` |
-| `staging` | `https://api-staging.agentlooker.ai/mcp` |
-| `develop` | `https://api-develop.agentlooker.ai/mcp` |
+| 分支 | API | Dashboard |
+|---|---|---|
+| `production` | `https://api.agentlooker.ai/mcp` | `https://app.agentlooker.ai/dashboard` |
+| `staging` | `https://api-staging.agentlooker.ai/mcp` | `https://app-staging.agentlooker.ai/dashboard` |
+| `develop` | `https://api-develop.agentlooker.ai/mcp` | `https://app-develop.agentlooker.ai/dashboard` |
 
 測試人員怎麼選環境，取決於平台允許什麼：
 
 | 平台 | 安裝 staging / develop 的方式 |
 |---|---|
-| Claude Code | endpoint 是 `AGENT_LOOKER_MCP_URL` 變數：`setup.mjs --mcp-url <url>`。內建預設值在每個分支都是 production。 |
+| Claude Code | 加入該分支的 marketplace：`claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@staging`，接著安裝並執行不帶參數的 `setup.mjs`。每個分支的 plugin 預設連自己的 endpoint；要覆寫用 `setup.mjs --mcp-url <url>`。 |
 | Claude Cowork | 加入測試專用的 marketplace `Gogolook-Inc/agent-looker-mcp-plugins-internal`，安裝 `agent-looker-for-claude-cowork-staging` 或 `-develop`，它們分別是該分支的 `plugins/claude-cowork` 目錄。這個 repo 的 marketplace 只列 production。 |
 | ChatGPT | 加入 marketplace 時 Git ref 填 `staging` 或 `develop`。 |
-| Hermes | `--ref <該分支最新 commit 的 SHA>`，或不重裝直接 `hermes agent-looker login --mcp-url <url>`。 |
+| Hermes | 用 `--ref <commit SHA>` 安裝該分支的最新 commit，再執行 `hermes agent-looker login`。或不重裝直接 `hermes agent-looker login --mcp-url <url>`。 |
 
 repo 根目錄的 `ENVIRONMENT` 寫著目前分支的環境，其餘都由它推導：`scripts/sync.mjs` 會把該環境的 URL 寫進各平台讀取的檔案。這些 URL 不要手改。三個分支每次 push，[sync workflow](.github/workflows/sync.yml) 都會依該分支重跑同步並自動 commit，所以 develop → staging → production 的合併不會把錯的 URL 帶上去。
 
@@ -70,7 +70,7 @@ Pull request 只檢查副本有沒有跟 `shared/` 脫節，不檢查 URL：升�
 ENVIRONMENT                       # production | staging | develop，分支之間唯一不同的值
 AGENT_INSTALL.md                  # 寫給 AI Agent 看的安裝指南，讓它代使用者安裝
 shared/                           # 各平台共用內容的唯一來源
-  environments.json               #   環境 -> MCP URL
+  environments.json               #   環境 -> MCP URL 與 dashboard URL
   skills/<name>/SKILL.md          #   skill 內容（Agent Plugins、Hermes）
   skills/<name>/SKILL.claude.md   #   同一個 skill 的 Claude 版本（Claude Code、Claude Cowork）
   rules/claude.md                 #   Claude 上注入的五條安全規則
@@ -92,7 +92,7 @@ scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
 | 單一平台的 hooks、manifest、CLI | 直接改 `plugins/<platform>/` | 不用做什麼 |
 | 新增 skill | 新增 `shared/skills/<name>/`（Agent Plugins 另外要加 `plugins/agent-plugins/skills/<name>/agents/openai.yaml`） | `node scripts/sync.mjs` |
 
-產生出來、不要直接改的檔案：`plugins/*/skills/*/SKILL.md`、`plugins/claude-code/bin/append.md`、`plugins/claude-cowork/hooks/hooks.json`、`plugins/agent-plugins/context/*.json`，以及 `scripts/sync.mjs` 的 `pin` 所列檔案裡的 MCP URL。
+產生出來、不要直接改的檔案：`plugins/*/skills/*/SKILL.md`、`plugins/claude-code/bin/append.md`、`plugins/claude-cowork/hooks/hooks.json`、`plugins/agent-plugins/context/*.json`，以及 `scripts/sync.mjs` 的 `pin` 所列檔案裡的 MCP URL 與 dashboard URL。
 
 ### 共用 skill 裡的平台專屬段落
 
@@ -139,7 +139,7 @@ Skill 告訴 agent 什麼時候、怎麼呼叫 Agent Looker 的 MCP tool。Skill
 只要 agent 平台能連上 MCP server，就可以有 Agent Looker 的連接器。建議先開 issue 說明該平台怎麼載入 plugin、hooks 與 MCP server，審查會比較快。
 
 1. 新增 `plugins/<platform>/`，放該平台自己的 manifest、MCP 連線設定、hooks，以及說明安裝與登入方式的 `README.md`。
-2. 在 `scripts/sync.mjs` 的 `PLATFORMS` 註冊這個平台：`dir`、`pin`（含 MCP URL 的檔案），需要時再加 `skillVariant` 與 `generate`（由 `shared/rules/` 產生的檔案）。之後腳本會把所有共用 skill 複製進 `plugins/<platform>/skills/`。
+2. 在 `scripts/sync.mjs` 的 `PLATFORMS` 註冊這個平台：`dir`、`pin`（含 MCP URL 或 dashboard URL 的檔案），需要時再加 `skillVariant` 與 `generate`（由 `shared/rules/` 產生的檔案）。之後腳本會把所有共用 skill 複製進 `plugins/<platform>/skills/`。
 3. 如果該平台會從 repo 根目錄讀 marketplace 檔，一併加上。
 4. 把平台加進這份 README 開頭與[環境](#環境)的表格，再執行 `node scripts/sync.mjs`。
 
