@@ -71,7 +71,7 @@ Branch == environment. Each branch carries its own MCP URL in `mcp.json` and in 
 
 Staging and develop sign-in pages sit behind HTTP Basic Auth at the CDN; the browser prompts once before the Google login.
 
-Never edit the URL by hand. The [sync workflow](../../.github/workflows/sync.yml) fails a pull request whose URL does not match the target branch and rewrites it on push.
+Never edit the URL by hand. The [sync workflow](../../.github/workflows/sync.yml) rewrites it to the branch's own URL on every push.
 
 ## Structure
 

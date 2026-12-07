@@ -121,7 +121,7 @@ Branch == 環境。每個 branch 在 `config.py`（`DEFAULT_MCP_URL`）與 `plug
 | `staging` | `https://api-staging.agentlooker.ai/mcp` |
 | `develop` | `https://api-develop.agentlooker.ai/mcp` |
 
-不要手改 URL。[sync workflow](../../.github/workflows/sync.yml) 會讓 URL 與目標 branch 不符的 pull request 失敗，push 時自動改寫。
+不要手改 URL。每次 push，[sync workflow](../../.github/workflows/sync.yml) 都會把它改寫成該 branch 自己的 URL。
 
 `hermes plugins install owner/repo` 裝的是 repo 的預設 branch（`production`）。Hermes 的 `--ref` 不接受 branch 或 tag 名稱，只接受 40 碼 commit SHA。要測 staging 或 develop，裝該 branch 的最新 commit：
 

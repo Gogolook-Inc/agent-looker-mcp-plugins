@@ -100,7 +100,7 @@ Gogolook-Inc/agent-looker-mcp-plugins
 
 只能裝其中一個。三個 plugin 註冊的 MCP server 都叫 `agent-looker`，同時裝兩個會互相衝突。要換環境，先解除安裝目前的再裝另一個。
 
-> `.mcp.json` 是 branch 之間唯一不同的檔案，而且不需要手動改。[sync workflow](../../.github/workflows/sync.yml) 會讓 `.mcp.json` 與目標 branch 不符的 pull request 失敗，每次 push 也會把檔案改寫成該 branch 的 API 並自動 commit。
+> `.mcp.json` 是 branch 之間唯一不同的檔案，而且不需要手動改。每次 push，[sync workflow](../../.github/workflows/sync.yml) 都會把檔案改寫成該 branch 的 API 並自動 commit。
 
 ## 專案結構
 

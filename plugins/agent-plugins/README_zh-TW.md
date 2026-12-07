@@ -61,7 +61,7 @@
 
 staging / develop 的登入頁在 CDN 有 Basic Auth，瀏覽器會先問一次帳密。
 
-URL 不要手改。[sync workflow](../../.github/workflows/sync.yml) 會讓 URL 與目標分支不符的 PR 失敗，push 時自動改寫。
+URL 不要手改。每次 push，[sync workflow](../../.github/workflows/sync.yml) 都會把它改寫成該分支自己的 URL。
 
 ## 結構
 

@@ -5,8 +5,11 @@
 # own MCP URL. ./ENVIRONMENT names the branch's environment and scripts/sync.mjs derives the rest;
 # merging develop -> staging -> production would otherwise carry the wrong URL upward.
 #
-#   pull_request  -> check only: fail if a derived file is stale or belongs to another environment
-#   push          -> auto-fix: run the sync for this branch and commit whatever changed
+#   pull_request  -> check only: fail if a copy generated from shared/ is stale. The environment is
+#                    not checked here: a release pull request (develop -> staging -> production)
+#                    carries the URLs of the branch it comes from, by design.
+#   push          -> auto-fix: run the sync for this branch and commit whatever changed. This is the
+#                    step that gives each branch its own environment.
 #
 # The fix commit carries no "[skip ci]": pushes made with GITHUB_TOKEN never start another workflow
 # run anyway, and GitHub reads skip markers from the whole head commit message, so a later merge
@@ -27,7 +30,8 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     env:
-      TARGET_ENV: ${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}
+      # Only read on push, where the branch name is the environment.
+      TARGET_ENV: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,7 +44,7 @@ jobs:
 
       - name: Check derived files
         if: github.event_name == 'pull_request'
-        run: node scripts/sync.mjs --check --env "$TARGET_ENV"
+        run: node scripts/sync.mjs --check --any-env
 
       - name: Sync derived files
         if: github.event_name == 'push'

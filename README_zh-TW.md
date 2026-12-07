@@ -48,7 +48,9 @@ hermes plugins install Gogolook-Inc/agent-looker-mcp-plugins/plugins/hermes --en
 | ChatGPT | 加入 marketplace 時 Git ref 填 `staging` 或 `develop`。 |
 | Hermes | `--ref <該分支最新 commit 的 SHA>`，或不重裝直接 `hermes agent-looker login --mcp-url <url>`。 |
 
-repo 根目錄的 `ENVIRONMENT` 寫著目前分支的環境，其餘都由它推導：`scripts/sync.mjs` 會把該環境的 URL 寫進各平台讀取的檔案。這些 URL 不要手改。[sync workflow](.github/workflows/sync.yml) 會讓檔案屬於其他環境的 pull request 失敗，三個分支每次 push 也會重跑同步並自動 commit，所以 develop → staging → production 的合併不會把錯的 URL 帶上去。
+repo 根目錄的 `ENVIRONMENT` 寫著目前分支的環境，其餘都由它推導：`scripts/sync.mjs` 會把該環境的 URL 寫進各平台讀取的檔案。這些 URL 不要手改。三個分支每次 push，[sync workflow](.github/workflows/sync.yml) 都會依該分支重跑同步並自動 commit，所以 develop → staging → production 的合併不會把錯的 URL 帶上去。
+
+Pull request 只檢查副本有沒有跟 `shared/` 脫節，不檢查 URL：升版的 pull request（develop → staging、staging → production）在合併前帶的本來就是來源分支的 URL。升版的 pull request 請用 merge commit 合併，不要 squash；squash 之後，下一次升版時每個含 URL 的檔案都會衝突。
 
 ## 目錄結構
 
@@ -97,7 +99,8 @@ In this environment you are the hook: call `check_url_safety` yourself.
 
 ```bash
 node scripts/sync.mjs                 # 依 ./ENVIRONMENT 的環境重新產生
-node scripts/sync.mjs --check         # CI 在 pull request 上跑的檢查
+node scripts/sync.mjs --check         # 檢查是否與 shared/ 及 ./ENVIRONMENT 一致
+node scripts/sync.mjs --check --any-env   # CI 在 pull request 上跑的檢查：同上，但不看環境
 node scripts/sync.mjs --env staging   # 把工作目錄切到另一個環境
 
 npm test --prefix plugins/claude-code

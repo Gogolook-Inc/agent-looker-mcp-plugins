@@ -48,7 +48,9 @@ How a tester picks an environment depends on what the platform allows:
 | ChatGPT | Enter `staging` or `develop` as the Git ref when adding the marketplace. |
 | Hermes | `--ref <commit SHA of the branch head>`, or `hermes agent-looker login --mcp-url <url>` without reinstalling. |
 
-`ENVIRONMENT` at the repo root names the environment of the branch you are on. Everything else follows from it: `scripts/sync.mjs` writes that environment's URL into the files each platform reads. Never edit those URLs by hand. The [sync workflow](.github/workflows/sync.yml) fails a pull request whose files belong to another environment, and on every push to one of the three branches it re-runs the sync for that branch and commits the result, so promoting develop → staging → production cannot carry the wrong URL upward.
+`ENVIRONMENT` at the repo root names the environment of the branch you are on. Everything else follows from it: `scripts/sync.mjs` writes that environment's URL into the files each platform reads. Never edit those URLs by hand. On every push to one of the three branches the [sync workflow](.github/workflows/sync.yml) re-runs the sync for that branch and commits the result, so promoting develop → staging → production cannot carry the wrong URL upward.
+
+A pull request is checked only for copies that are out of step with `shared/`. Its URLs are not checked: a release pull request (develop → staging, staging → production) carries the URLs of the branch it comes from until it is merged. Merge release pull requests with a merge commit, not a squash; after a squash the next release conflicts on every file that holds a URL.
 
 ## Layout
 
@@ -97,7 +99,8 @@ Platform ids are the directory names under `plugins/`; list several separated by
 
 ```bash
 node scripts/sync.mjs                 # regenerate for the environment in ./ENVIRONMENT
-node scripts/sync.mjs --check         # what CI runs on pull requests
+node scripts/sync.mjs --check         # is everything in step with shared/ and ./ENVIRONMENT?
+node scripts/sync.mjs --check --any-env   # what CI runs on pull requests: the same, ignoring the environment
 node scripts/sync.mjs --env staging   # switch the working tree to another environment
 
 npm test --prefix plugins/claude-code
