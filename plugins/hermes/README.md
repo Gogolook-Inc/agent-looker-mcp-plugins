@@ -121,7 +121,7 @@ Branch == environment. Each branch carries its own default MCP URL in `config.py
 | `staging` | `https://api-staging.agentlooker.ai/mcp` |
 | `develop` | `https://api-develop.agentlooker.ai/mcp` |
 
-Never edit the URL by hand. The [sync workflow](../../.github/workflows/sync.yml) fails a pull request whose URL does not match the target branch and rewrites it on push.
+Never edit the URL by hand. The [sync workflow](../../.github/workflows/sync.yml) rewrites it to the branch's own URL on every push.
 
 `hermes plugins install owner/repo` installs the repository's default branch (`production`). Hermes refuses branch and tag names in `--ref`; it accepts only a 40-character commit SHA. To test staging or develop, install that branch's head commit:
 

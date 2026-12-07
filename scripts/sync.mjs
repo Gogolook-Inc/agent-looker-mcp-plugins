@@ -4,9 +4,14 @@
 //   node scripts/sync.mjs                 write, using the environment named in ./ENVIRONMENT
 //   node scripts/sync.mjs --env staging   write, and switch ./ENVIRONMENT to staging
 //   node scripts/sync.mjs --check         write nothing; exit 1 if anything is out of date
+//   node scripts/sync.mjs --check --any-env   same, but do not look at which environment the files carry
 //
 // Each platform installs only its own plugins/<platform>/ directory, so nothing in there can
 // reference shared/ at runtime. The derived files are therefore committed, and CI runs --check.
+//
+// CI checks pull requests with --any-env. A release pull request (develop -> staging -> production)
+// carries the URLs of the branch it comes from, and a later one mixes both branches' URLs, so the
+// environment cannot be judged there. It is set after the merge, by the sync on push.
 //
 // What is derived:
 //   skills   shared/skills/<name>/SKILL[.<variant>].md  ->  plugins/<platform>/skills/<name>/SKILL.md
@@ -80,12 +85,14 @@ const subdirs = (rel) =>
   exists(rel) ? fs.readdirSync(abs(rel), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 
 function parseArgs(argv) {
-  const args = { check: false, env: null };
+  const args = { check: false, anyEnv: false, env: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--check") args.check = true;
+    else if (argv[i] === "--any-env") args.anyEnv = true;
     else if (argv[i] === "--env") args.env = argv[++i];
     else throw new Error(`unknown argument: ${argv[i]}`);
   }
+  if (args.anyEnv && (!args.check || args.env)) throw new Error("--any-env goes with --check and without --env");
   return args;
 }
 
@@ -117,18 +124,18 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const environments = JSON.parse(read("shared/environments.json"));
   const current = exists(ENV_FILE) ? read(ENV_FILE).trim() : null;
-  const env = args.env ?? current;
-  if (!env || !environments[env]) {
+  const env = args.anyEnv ? null : args.env ?? current;
+  if (!args.anyEnv && (!env || !environments[env])) {
     throw new Error(`unknown environment "${env}" — expected one of: ${Object.keys(environments).join(", ")}`);
   }
-  const { mcpUrl } = environments[env];
+  const mcpUrl = env && environments[env].mcpUrl;
 
   const skills = subdirs("shared/skills");
   const rules = Object.fromEntries(
     fs.readdirSync(abs("shared/rules")).filter((f) => f.endsWith(".md")).map((f) => [f.slice(0, -3), read(`shared/rules/${f}`).replace(/\n+$/, "")]),
   );
 
-  const wanted = new Map([[ENV_FILE, env + "\n"]]);
+  const wanted = new Map(env ? [[ENV_FILE, env + "\n"]] : []);
   const problems = [];
 
   for (const [id, platform] of Object.entries(PLATFORMS)) {
@@ -150,14 +157,14 @@ function main() {
       if (!exists(at(rel))) { problems.push(`${at(rel)} is listed in pin but does not exist`); continue; }
       const text = read(at(rel));
       if (!text.match(MCP_URL_RE)) { problems.push(`${at(rel)} is listed in pin but contains no Agent Looker MCP URL`); continue; }
-      wanted.set(at(rel), text.replace(MCP_URL_RE, mcpUrl));
+      if (env) wanted.set(at(rel), text.replace(MCP_URL_RE, mcpUrl));
     }
   }
 
   const stale = [...wanted].filter(([rel, content]) => !exists(rel) || read(rel) !== content).map(([rel]) => rel);
 
   if (args.check) {
-    for (const rel of stale) problems.push(`${rel} is out of date for "${env}"`);
+    for (const rel of stale) problems.push(`${rel} is out of date${env ? ` for "${env}"` : ""}`);
   } else {
     for (const rel of stale) {
       fs.mkdirSync(path.dirname(abs(rel)), { recursive: true });
@@ -168,10 +175,11 @@ function main() {
 
   if (problems.length) {
     for (const problem of problems) console.error(`✗ ${problem}`);
-    if (args.check) console.error(`\nRun \`node scripts/sync.mjs --env ${env}\` and commit the result. Edit shared/, never the generated copies.`);
+    if (args.check) console.error(`\nRun \`node scripts/sync.mjs${env ? ` --env ${env}` : ""}\` and commit the result. Edit shared/, never the generated copies.`);
     process.exit(1);
   }
-  console.log(`✓ ${env} (${mcpUrl}): ${wanted.size} derived files ${args.check ? "are up to date" : stale.length ? "synced" : "already up to date"}`);
+  const scope = env ? `${env} (${mcpUrl})` : "any environment";
+  console.log(`✓ ${scope}: ${wanted.size} derived files ${args.check ? "are up to date" : stale.length ? "synced" : "already up to date"}`);
 }
 
 try {

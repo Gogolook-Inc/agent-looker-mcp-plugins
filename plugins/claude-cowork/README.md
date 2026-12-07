@@ -106,7 +106,7 @@ Install exactly one of them. They all register an MCP server named `agent-looker
 
 The staging and develop sign-in page sits behind HTTP Basic Auth at the CDN; the browser will prompt for it once before the Google login. The machine-to-machine OAuth endpoints (`/oauth/register`, `/oauth/token`, `/mcp`) are exempt, so the flow completes normally after that.
 
-Maintainers: `.mcp.json` is the only file that differs between branches, and you never edit it by hand. The [sync workflow](../../.github/workflows/sync.yml) fails a pull request whose `.mcp.json` does not match the target branch, and on every push it rewrites the file to that branch's API and commits the fix. Promoting develop → staging → production therefore cannot carry the wrong URL upward.
+Maintainers: `.mcp.json` is the only file that differs between branches, and you never edit it by hand. On every push the [sync workflow](../../.github/workflows/sync.yml) rewrites the file to that branch's API and commits the fix. Promoting develop → staging → production therefore cannot carry the wrong URL upward.
 
 ## Project structure
 
