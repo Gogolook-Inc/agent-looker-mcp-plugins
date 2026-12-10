@@ -37,6 +37,8 @@ Please install the Agent Looker plugin for the agent you are running in.
 Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
 ```
 
+The same prompt works in an agent that has no plugin here yet, such as Muse. The guide tells such an agent how to set Agent Looker up with its own features: a connector for the MCP server, skills, and standing instructions. An agent without hooks is only told to run the checks; nothing blocks a fetch it did not check first.
+
 ## Environments
 
 > The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
