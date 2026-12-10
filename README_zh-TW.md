@@ -37,6 +37,8 @@ Please install the Agent Looker plugin for the agent you are running in.
 Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
 ```
 
+還沒有專屬 plugin 的 agent（例如 Muse）也是貼同一段。這份文件會告訴它怎麼用自己的功能把 Agent Looker 接起來：連到 MCP server 的連接器、skill，以及常駐指示。沒有 hooks 的 agent 只是被提醒要檢查；沒先檢查就去抓網頁時，不會被擋下來。
+
 ## 環境
 
 > Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
