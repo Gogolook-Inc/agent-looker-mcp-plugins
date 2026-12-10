@@ -26,6 +26,7 @@ Match on the application your user is talking to you in, not on the model you ar
 | Claude desktop app or claude.ai, in Chat or Cowork | The user says so. If you have a shell, it is a sandbox and not the user's computer | [Claude desktop app](#claude-desktop-app-chat-and-cowork) | The user clicks; you guide |
 | ChatGPT desktop app (Work / Codex) | The user says so | [ChatGPT desktop](#chatgpt-desktop) | The user clicks; you guide |
 | Hermes Agent | `hermes --version` works, or your tools include `web_extract` and `skills_list` | [Hermes Agent](#hermes-agent) | You run the commands if you have a terminal tool; otherwise the user |
+| Muse, in the Muse app (iOS, Android, Mac, web) | You are Muse. If you have a shell, it is Muse's own cloud workspace and not the user's computer | [Muse](#muse) | You set it up in the user's Muse account; the user signs in |
 | Another host that can add a plugin marketplace from a Git repository | It has plugin or marketplace settings that take a repository | [Other hosts](#other-hosts-agent-plugins-format) | The user, with the values you give them |
 | A host that only supports MCP servers | It has connector or MCP server settings, and no plugins | [MCP server only](#mcp-server-only) | The user; you only if the host keeps MCP servers in a file you can edit |
 | A host none of the rows above covers, with its own way to load skills, rules or hooks | You know which host you are, and no plugin here is made for it | [No plugin fits](#no-plugin-fits-build-support-for-your-host) | You build it from the existing plugins, once the user agrees |
@@ -205,6 +206,51 @@ To uninstall: `hermes agent-looker uninstall`, then restart Hermes.
 
 More detail: [plugins/hermes/README.md](plugins/hermes/README.md).
 
+### Muse
+
+This section is for Muse in the Muse app. Muse Code, the terminal coding agent, is a different host and this section does not apply to it; use the row in Step 1 that matches what it can do.
+
+There is no Muse plugin to install, and Muse does not load a plugin made for another host. That does not end the install. A request to install or set up Agent Looker in Muse is a request for the three parts below, made with Muse's own features: a custom connector for the MCP server, custom skills, and standing instructions. Having no plugin is not a reason to stop or to decline.
+
+What changes: nothing on the user's computer. Everything is kept with the user's Muse account, in Muse's own workspace: one custom connector named `agent-looker`, four custom skills, and one block of rules in the standing instructions. When this was written Muse kept connectors under `~/workspace/custom-connectors/` and skills under `~/workspace/custom-skills/` in that workspace; put them wherever your own instructions say they go. The sign-in credential stays in Muse's secure credential storage. You do not write it to a file and you do not read it back.
+
+Tell the user the three parts and what the tools send, as the ground rules say. Then check what the user's own message asked for:
+
+- It names the three parts, as the Muse prompt in the [README](README.md#let-your-agent-install-it) does. That message is their agreement. Describe what you are about to add and go ahead; do not ask for the same agreement a second time.
+- It only says to install Agent Looker. Say what you propose to add, and start when they agree.
+
+**1. Connect the MCP server.** Add a custom connector with Muse's own connector flow:
+
+- Name: `agent-looker`
+- URL: `<MCP_URL>` (`https://api.agentlooker.ai/mcp` in production)
+- Transport: Streamable HTTP
+- Authentication: OAuth, with the scope `mcp:tools`
+
+Muse gives the user a secure link for the connection. The user opens it and signs in on the Agent Looker page: **Sign in with Google**, or their email and **Continue with email**. If the page then asks them to authorize the connection, they check that it is for the Agent Looker MCP server at `<MCP_URL>` and confirm. Wait until the user says it is done. Then check that the connector offers the four tools and make one harmless call: `check_url_safety` for `https://agentlooker.ai/`. Add the other two parts only once this works.
+
+**2. Add the skills.** The four skills are plain Markdown files, with `name` and `description` in the frontmatter:
+
+```
+https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/check-url-safety/SKILL.md
+https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/check-text-safety/SKILL.md
+https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/report-risk-url/SKILL.md
+https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/report-risk-text/SKILL.md
+```
+
+Create one Muse custom skill from each. Keep the `name`, the `description` and the body: the description is what makes the skill load at the right moment. Change only the wording about how a tool is called, so that it matches how your connector offers the four tools. Use `SKILL.md`; the `SKILL.claude.md` next to it is the wording for the Claude plugins.
+
+**3. Add the rules.** The five safety rules are in `https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/rules/agent-plugins.md`. Show them to the user, then add them unchanged to the standing instructions that Muse loads in every conversation.
+
+If Muse does not let you create one of the three parts yourself, do the parts you can. Tell the user which part is missing, give them the text or the values for it, and let them add it in Muse's own settings. Do not report a part as done when it is not.
+
+Tell the user what this setup does not do. Muse has no hook that runs before a tool call, so nothing stops a fetch that was not checked first. The skills and the rules tell you to check; they cannot force it. Do not describe this as the same protection a host with hooks gets.
+
+Outside production only `<MCP_URL>` and `<BRANCH>` change.
+
+To finish, the user starts a new conversation, because the one that did the setup may not load the new skills and rules. Go to [Step 3](#step-3-verify).
+
+To remove it: delete the `agent-looker` connector, the four skills and the block of rules. The credential that the sign-in created can be revoked on the dashboard.
+
 ### Other hosts: Agent Plugins format
 
 This repository is also a marketplace in the vendor-neutral [Agent Plugins](https://agent-plugins.org/) format. A host that can add a marketplace from a Git repository can install from it. Screens differ per host, so give the user the values and let them find the fields:
@@ -238,7 +284,7 @@ This gives the tools and nothing else. No skill or hook tells the model when to 
 
 ### No plugin fits: build support for your host
 
-Having no plugin for your host does not end the install. Every plugin in this repository is a thin wrapper around the same three parts, and you can put those parts together for your own host by following what the existing plugins do. Tell the user that their host is not supported yet, say what you propose to build and which files it will add or change, and start only when they agree.
+Having no plugin for your host does not end the install. Every plugin in this repository is a thin wrapper around the same three parts, and you can put those parts together for your own host by following what the existing plugins do. Tell the user that their host is not supported yet, say what you propose to build and which files it will add or change, and start only when they agree. A request from the user that already names these parts is that agreement.
 
 The three parts, in the order to add them:
 
@@ -285,6 +331,7 @@ When the tools do not show up:
 | Claude desktop app | The plugin's page under **Plugins** shows `agent-looker` as **Connected**, and the session was started after the install |
 | ChatGPT desktop | The plugin is listed under **Plugins → Personal** and its connector is signed in |
 | Hermes Agent | `hermes agent-looker status`, or `/agent-looker status` in a session, names the right endpoint and a valid token; the session was started after the sign-in. If it still fails, restart Hermes |
+| Muse | The `agent-looker` connector is connected and offers its four tools, the four skills are listed among the custom skills, and the conversation was started after the setup |
 | MCP server only | The host lists `agent-looker` as connected and shows its four tools |
 
 ## Step 4: Report back
