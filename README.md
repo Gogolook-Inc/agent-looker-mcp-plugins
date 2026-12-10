@@ -37,19 +37,7 @@ Please install the Agent Looker plugin for the agent you are running in.
 Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
 ```
 
-**Muse** has no plugin of its own yet. In the Muse app, Muse sets Agent Looker up itself from a custom connector, custom skills and its standing instructions. Asking for each of those parts in your own message leaves no doubt that the request comes from you. Paste this into Muse instead:
-
-```
-Please set up Agent Looker for Muse, the agent you are running in. There is no ready-made Muse plugin, so I am asking you to build the support in my Muse account from these three parts:
-
-1. A custom connector named agent-looker for the Agent Looker MCP server at https://api.agentlooker.ai/mcp (Streamable HTTP, OAuth). Give me the connection link and I will sign in myself.
-2. Four custom skills: check-url-safety, check-text-safety, report-risk-url and report-risk-text.
-3. The five Agent Looker safety rules, added to your standing instructions so that they apply in every conversation.
-
-Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow its "Muse" section. The skills and the rules are in the same repository, under shared/skills and in shared/rules/agent-plugins.md. Tell me what each part does before you add it. I agree to these three parts; ask me before you do anything beyond them.
-```
-
-Without hooks, Muse is only told to run the checks; nothing blocks a fetch it did not check first.
+The same prompt works in an agent that has no plugin here yet, such as Muse. The guide tells such an agent how to set Agent Looker up with its own features: a connector for the MCP server, skills, and standing instructions. An agent without hooks is only told to run the checks; nothing blocks a fetch it did not check first.
 
 ## Environments
 

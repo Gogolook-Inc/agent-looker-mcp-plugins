@@ -37,19 +37,7 @@ Please install the Agent Looker plugin for the agent you are running in.
 Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
 ```
 
-**Muse** 目前沒有專屬的 plugin。在 Muse app 裡，Muse 會用自訂連接器、自訂 skill 和常駐指示自己把 Agent Looker 接起來；在訊息裡由你親自要求這三個部分，它才能確定這是你本人的要求。請改貼這段給 Muse：
-
-```
-Please set up Agent Looker for Muse, the agent you are running in. There is no ready-made Muse plugin, so I am asking you to build the support in my Muse account from these three parts:
-
-1. A custom connector named agent-looker for the Agent Looker MCP server at https://api.agentlooker.ai/mcp (Streamable HTTP, OAuth). Give me the connection link and I will sign in myself.
-2. Four custom skills: check-url-safety, check-text-safety, report-risk-url and report-risk-text.
-3. The five Agent Looker safety rules, added to your standing instructions so that they apply in every conversation.
-
-Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow its "Muse" section. The skills and the rules are in the same repository, under shared/skills and in shared/rules/agent-plugins.md. Tell me what each part does before you add it. I agree to these three parts; ask me before you do anything beyond them.
-```
-
-Muse 沒有 hooks，所以它只是被提醒要檢查；沒先檢查就去抓網頁時，不會被擋下來。
+還沒有專屬 plugin 的 agent（例如 Muse）也是貼同一段。這份文件會告訴它怎麼用自己的功能把 Agent Looker 接起來：連到 MCP server 的連接器、skill，以及常駐指示。沒有 hooks 的 agent 只是被提醒要檢查；沒先檢查就去抓網頁時，不會被擋下來。
 
 ## 環境
 
