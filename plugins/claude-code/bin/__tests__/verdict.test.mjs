@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseVerdict, blockReason, unknownContext, warningContext, DEEP_SCAN_SECONDS } from "../../lib/verdict.mjs";
+import {
+  parseVerdict, parseNotRun, parseAccountState, blockReason, unknownContext, warningContext, notRunContext,
+  NOT_RUN_CODES, DEEP_SCAN_SECONDS,
+} from "../../lib/verdict.mjs";
 
 const mcp = (...texts) => ({ result: { content: texts.map((text) => ({ type: "text", text })) } });
 const json = (obj) => JSON.stringify(obj);
@@ -89,4 +92,183 @@ test("warningContext degrades without a score or reasons", () => {
   const text = warningContext("https://x.test/", { trustScore: null, reasons: [] });
   assert.match(text, /has a LOW trust score but no threat reports \(WARNING\)\. You may read it/);
   assert.doesNotMatch(text, /Reason given/);
+});
+
+// ── The check did not run (NEO-644) ───────────────────────────────────────────
+
+const DISABLED_TEXT =
+  "TOOL_DISABLED: Agent Looker did not run check_url_safety — it is turned off for Acme Inc. Tell the user: check_url_safety is turned off for Acme Inc. Ask your admin (Amy, Ben) to turn it on in Settings > Tools: https://app.agentlooker.ai/dashboard/settings/tools";
+const DISABLED = {
+  code: "tool_disabled", reason: "turned_off", tool: "check_url_safety", switch: "check_url_safety",
+  scope: "organization", role: "member", organizationName: "Acme Inc.",
+  contacts: [{ name: "Amy", role: "owner" }, { name: "Ben", role: "admin" }],
+  settingsUrl: "https://app.agentlooker.ai/dashboard/settings/tools",
+  message: "check_url_safety is turned off for Acme Inc. Ask your admin (Amy, Ben) to turn it on in Settings > Tools: https://app.agentlooker.ai/dashboard/settings/tools",
+};
+const USAGE_URL = "https://app.agentlooker.ai/dashboard/settings/usage";
+const QUOTA = {
+  code: "quota_exceeded", reason: "wallet_empty", required: 3, available: 0, scope: "organization", role: "owner",
+  organizationName: "Acme Inc.", resetsAt: null, purchaseUrl: "https://app.agentlooker.ai/pricing", contacts: [],
+  dashboardUrl: USAGE_URL, message: "Acme Inc. is out of credits. Buy credits: https://app.agentlooker.ai/pricing",
+};
+const RATE = {
+  code: "rate_limited", scope: "organization", limit: { perMinute: 600, perHour: 20000 }, retryAfterSeconds: 37,
+  dashboardUrl: USAGE_URL, message: "Acme Inc. has sent too many requests. Retry after 37 seconds.",
+};
+const plain = { reason: null, retryAfterSeconds: null, detailsUrl: null };
+
+test("tool_disabled is recognised by its code, and is not a verdict", () => {
+  const result = mcp(DISABLED_TEXT, json(DISABLED));
+  assert.deepEqual(parseNotRun(result), {
+    ...plain, code: "tool_disabled", tool: "check_url_safety", reason: "turned_off", message: DISABLED.message,
+  });
+  assert.equal(parseVerdict(result), null);
+});
+
+test("tool_disabled: not_in_contract is kept; any other reason reads as turned_off", () => {
+  const message = "check_text_safety is not included in Acme Inc.'s contract. Contact Agent Looker to add it.";
+  assert.deepEqual(
+    parseNotRun(mcp("TOOL_DISABLED: …", json({ ...DISABLED, reason: "not_in_contract", tool: "check_text_safety", message }))),
+    { ...plain, code: "tool_disabled", tool: "check_text_safety", reason: "not_in_contract", message },
+  );
+  assert.equal(parseNotRun(mcp(json({ code: "tool_disabled", reason: "something_new" }))).reason, "turned_off");
+});
+
+test("a missing or junk message is null; a long or multi-line one is flattened and capped", () => {
+  assert.deepEqual(parseNotRun(mcp(json({ code: "tool_disabled" }))), {
+    ...plain, code: "tool_disabled", tool: null, reason: "turned_off", message: null,
+  });
+  assert.equal(parseNotRun(mcp(json({ code: "tool_disabled", message: 42 }))).message, null);
+  const long = parseNotRun(mcp(json({ code: "quota_exceeded", message: `line one\n\nline two ${"x".repeat(900)}` }))).message;
+  assert.ok(long.startsWith("line one line two x"));
+  assert.equal(long.length, 500);
+});
+
+test("quota_exceeded is recognised by its code: the message and the usage page are kept, and it is not a verdict", () => {
+  const result = mcp("QUOTA_EXCEEDED: Agent Looker did not run this check — …", json(QUOTA));
+  assert.deepEqual(parseNotRun(result), {
+    ...plain, code: "quota_exceeded", tool: null, message: QUOTA.message, detailsUrl: USAGE_URL,
+  });
+  assert.equal(parseVerdict(result), null);
+  // `reason` belongs to tool_disabled; the quota reasons are left to the backend message.
+  assert.equal(parseNotRun(mcp(json({ ...QUOTA, reason: "member_limit_reached" }))).reason, null);
+});
+
+test("rate_limited is recognised by its code, with the wait in whole seconds", () => {
+  const result = mcp("RATE_LIMITED: Agent Looker did not run this check — …", json(RATE));
+  assert.deepEqual(parseNotRun(result), {
+    ...plain, code: "rate_limited", tool: null, message: RATE.message, retryAfterSeconds: 37, detailsUrl: USAGE_URL,
+  });
+  assert.equal(parseNotRun(mcp(json({ ...RATE, retryAfterSeconds: 0.2 }))).retryAfterSeconds, 1);
+  for (const junk of [0, -5, "37", null, Infinity]) {
+    assert.equal(parseNotRun(mcp(json({ code: "rate_limited", retryAfterSeconds: junk }))).retryAfterSeconds, null);
+  }
+});
+
+test("the usage page is kept only when it is a plain http(s) address", () => {
+  for (const junk of ["javascript:alert(1)", "https://a.test/ and then some", 42, `https://a.test/${"x".repeat(400)}`]) {
+    assert.equal(parseNotRun(mcp(json({ code: "quota_exceeded", dashboardUrl: junk }))).detailsUrl, null);
+  }
+  assert.equal(parseNotRun(mcp(json({ ...DISABLED, dashboardUrl: USAGE_URL }))).detailsUrl, null);
+});
+
+test("verdicts, error texts and codes this version does not know are not a not-run answer", () => {
+  assert.equal(parseNotRun(mcp('SAFE: "u"', json({ url: "u", isSafe: true, threats: [] }))), null);
+  assert.equal(parseNotRun(mcp(json({ action: "ALLOW" }))), null);
+  assert.equal(parseNotRun(mcp(json({ action: "UNKNOWN" }))), null);
+  assert.equal(parseNotRun(mcp(json({ code: "something_new", message: "…" }))), null);
+  assert.equal(parseNotRun(mcp("Error: Agent Looker hit an internal error and could not complete check_url_safety. Try again in a moment. (ref: err_1a2b3c4d)")), null);
+  assert.equal(parseNotRun(undefined), null);
+});
+
+test("HTTP 401: the four account states are read from the body, then from WWW-Authenticate", () => {
+  for (const code of ["account_removed", "membership_pending", "membership_declined", "organization_suspended"]) {
+    const fromBody = parseAccountState(401, json({ error: "invalid_token", error_description: code }));
+    assert.equal(fromBody.code, code);
+    assert.ok(fromBody.message.length > 20);
+    assert.deepEqual({ ...fromBody, code: null, message: null }, { ...plain, code: null, tool: null, message: null });
+    const header = `Bearer error="invalid_token", error_description="${code}", resource_metadata="https://mcp.test/.well-known/oauth-protected-resource"`;
+    assert.equal(parseAccountState(401, "", header).code, code);
+    assert.ok(NOT_RUN_CODES.includes(code));
+  }
+});
+
+test("HTTP 401 without a known state, or any other status, is an ordinary failure", () => {
+  assert.equal(parseAccountState(401, json({ error: "invalid_token" })), null);
+  assert.equal(parseAccountState(401, json({ error: "invalid_token", error_description: "The access token expired" })), null);
+  assert.equal(parseAccountState(401, json({ error_description: "toString" })), null);
+  assert.equal(parseAccountState(401, "not json", 'Bearer error="invalid_token"'), null);
+  assert.equal(parseAccountState(401, undefined, undefined), null);
+  assert.equal(parseAccountState(200, json({ error_description: "account_removed" })), null);
+  assert.equal(parseAccountState(403, json({ error_description: "account_removed" })), null);
+});
+
+test("NOT_RUN_CODES lists every code a note can be given for", () => {
+  assert.deepEqual(NOT_RUN_CODES, [
+    "tool_disabled", "quota_exceeded", "rate_limited",
+    "account_removed", "membership_pending", "membership_declined", "organization_suspended",
+  ]);
+});
+
+test("notRunContext, tool_disabled (URL check): says what is skipped, relays the message, forbids retrying, never calls it unsafe", () => {
+  const text = notRunContext("check_url_safety", parseNotRun(mcp(json(DISABLED))));
+  assert.match(text, /^Agent Looker: check_url_safety is turned off, so URLs are not being checked before WebFetch\./);
+  // The message comes last: nothing may follow the settings address that ends it.
+  assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${DISABLED.message}`));
+  assert.match(text, /not a verdict and not an error: nothing was found unsafe/);
+  assert.match(text, /Do not call check_url_safety again in this session unless the user says it is back on/);
+  assert.match(text, /treating URLs and fetched content as unchecked/);
+  assert.doesNotMatch(text, /flagged as unsafe|blocked by safety check|MUST NOT/);
+});
+
+test("notRunContext, tool_disabled (text scan, not in contract): names the scan and the contract, without a settings hint of its own", () => {
+  const message = "check_text_safety is not included in Acme Inc.'s contract. Ask your admin (Amy, Ben) about it.";
+  const text = notRunContext("check_text_safety", { ...plain, code: "tool_disabled", tool: "check_text_safety", reason: "not_in_contract", message });
+  assert.match(text, /^Agent Looker: check_text_safety is not included in the organization contract, so content from WebFetch and WebSearch is not being scanned\./);
+  assert.ok(text.includes(message));
+  assert.doesNotMatch(text, /Settings|turn it on/);
+});
+
+test("notRunContext, tool_disabled without a backend message still tells Claude what to say, using the hook's own tool name", () => {
+  const text = notRunContext("check_text_safety", { ...plain, code: "tool_disabled", tool: null, reason: "turned_off", message: null });
+  assert.match(text, /^Agent Looker: check_text_safety is turned off, so content from WebFetch and WebSearch is not being scanned\./);
+  assert.match(text, /Tell the user once, unless you already have in this session, that check_text_safety is turned off\./);
+});
+
+test("notRunContext, quota_exceeded: not a verdict, no retry until credits are back, usage page and message passed on", () => {
+  const text = notRunContext("check_url_safety", parseNotRun(mcp(json(QUOTA))));
+  assert.match(text, /^Agent Looker: check_url_safety did not run because the credits for it are used up \(QUOTA_EXCEEDED\), so URLs are not being checked before WebFetch\./);
+  assert.match(text, /This is not a verdict: nothing was checked, nothing was found unsafe, and the request was not blocked\./);
+  assert.match(text, /Do not call check_url_safety again in this session until the user says credits are available again/);
+  assert.match(text, /treating URLs and fetched content as unchecked/);
+  assert.ok(text.includes(`The usage page is ${USAGE_URL} (pass it on with the message). `));
+  // The message comes last: it can end with the address of the pricing page.
+  assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${QUOTA.message}`));
+  assert.doesNotMatch(text, /turned off|a setting|flagged as unsafe|blocked by safety check|MUST NOT/);
+});
+
+test("notRunContext, rate_limited: says how long to wait before calling the tool again", () => {
+  const text = notRunContext("check_text_safety", parseNotRun(mcp(json(RATE))));
+  assert.match(text, /^Agent Looker: check_text_safety did not run because too many requests were sent \(RATE_LIMITED\), so content from WebFetch and WebSearch is not being scanned\./);
+  assert.match(text, /Do not call check_text_safety again for about 37 seconds, and do not look for another way to run the check\./);
+  assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${RATE.message}`));
+  assert.doesNotMatch(text, /flagged as unsafe|MUST NOT/);
+});
+
+test("notRunContext without a backend message or a wait still says what to tell the user", () => {
+  const quota = notRunContext("check_url_safety", parseNotRun(mcp(json({ code: "quota_exceeded" }))));
+  assert.ok(quota.endsWith("Tell the user once, unless you already have in this session, that Agent Looker is out of credits, so its checks are not running."));
+  assert.doesNotMatch(quota, /usage page/);
+  const rate = notRunContext("check_url_safety", parseNotRun(mcp(json({ code: "rate_limited" }))));
+  assert.match(rate, /Do not call check_url_safety again for a moment/);
+  assert.ok(rate.endsWith("that Agent Looker is rate limited, and that its checks resume in a moment."));
+});
+
+test("notRunContext, account refused: names the state and passes on what the user can do", () => {
+  const state = parseAccountState(401, json({ error: "invalid_token", error_description: "organization_suspended" }));
+  const text = notRunContext("check_url_safety", state);
+  assert.match(text, /^Agent Looker: check_url_safety did not run because Agent Looker refused this account \(organization_suspended\), so URLs are not being checked before WebFetch\./);
+  assert.match(text, /Do not call check_url_safety again in this session until the user says the account works again/);
+  assert.ok(text.endsWith("The Agent Looker organization is suspended. Contact Agent Looker; the checks resume once it is active again."));
+  assert.doesNotMatch(text, /flagged as unsafe|blocked by safety check|MUST NOT/);
 });

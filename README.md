@@ -75,7 +75,7 @@ shared/                           # single source for everything the platforms h
   environments.json               #   environment -> MCP URL and dashboard URL
   skills/<name>/SKILL.md          #   skill text (Agent Plugins, Hermes)
   skills/<name>/SKILL.claude.md   #   Claude variant of the same skill (Claude Code, Claude Cowork)
-  rules/claude.md                 #   the five security rules injected on Claude
+  rules/claude.md                 #   the security rules injected on Claude
   rules/agent-plugins.md          #   the same rules worded for Agent Plugins hosts
 plugins/<platform>/               # what a platform installs: its own code plus generated copies
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/

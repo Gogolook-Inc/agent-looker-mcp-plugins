@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import logging
+import math
+import re
 import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional, Tuple
@@ -23,8 +25,140 @@ class AgentLookerError(Exception):
     """Transport, protocol or tool-level failure."""
 
 
+# What to tell the user for each account state the backend refuses with (HTTP 401
+# ``error_description``); the backend sends no sentence of its own.
+ACCOUNT_STATES: Dict[str, str] = {
+    "account_removed": ("This account was removed from its Agent Looker organization. Ask an organization admin "
+                        "for a new invitation; the checks resume once it is accepted."),
+    "membership_pending": ("This account is waiting for an Agent Looker organization admin to approve its request "
+                           "to join. The checks start once it is approved."),
+    "membership_declined": ("The request to join the Agent Looker organization was declined. Ask an organization "
+                            "admin about it."),
+    "organization_suspended": ("The Agent Looker organization is suspended. Contact Agent Looker; the checks "
+                               "resume once it is active again."),
+}
+
+
 class AuthError(AgentLookerError):
-    """401 from the MCP endpoint: no token or a revoked one."""
+    """401 from the MCP endpoint: no token, a rejected one, or an account the backend refuses.
+
+    ``state`` is the backend's ``error_description`` when it is one of ``ACCOUNT_STATES`` (the token is
+    fine, the account is not; signing in again does not help), and the message is then the sentence
+    for the user. Otherwise ``state`` is empty.
+    """
+
+    def __init__(self, message: str, state: str = ""):
+        super().__init__(message)
+        self.state = state
+
+
+class NotRun(AgentLookerError):
+    """The backend answered, but ran nothing; ``code`` says why (the JSON ``code`` of the answer).
+
+    Not a verdict: nothing was checked and nothing was found unsafe. Callers handle it before their
+    generic error path.
+
+    * ``tool`` -- the tool that was called.
+    * ``message`` -- the backend's sentence for the user (who to ask, where to go, when to retry), on
+      one line and capped; empty when the backend sent none.
+    * ``details_url`` -- the usage page sent with ``quota_exceeded`` and ``rate_limited``, else empty.
+    """
+
+    code = ""
+    MESSAGE_MAX_CHARS = 500
+    URL_MAX_CHARS = 300
+
+    def __init__(self, tool: str, payload: Dict[str, Any]):
+        self.tool = str(payload.get("tool") or tool)
+        message = payload.get("message")
+        self.message = " ".join(message.split())[:self.MESSAGE_MAX_CHARS] if isinstance(message, str) else ""
+        url = payload.get("dashboardUrl")
+        self.details_url = url if (isinstance(url, str) and len(url) <= self.URL_MAX_CHARS
+                                   and re.fullmatch(r"https?://\S+", url)) else ""
+        super().__init__(f"{self.tool} {self.why}")
+
+    @property
+    def why(self) -> str:
+        """Why the tool did not run, to follow its name in a sentence."""
+        return "did not run"
+
+
+class ToolDisabled(NotRun):
+    """``code: tool_disabled`` -- the tool is turned off for the organization or the account, or is not
+    in the organization's contract. A deliberate setting, not a failure.
+
+    * ``switch`` -- the setting that is off (``check_url_safety``, ``check_text_safety`` or
+      ``report_risk``).
+    * ``reason`` -- ``turned_off`` or ``not_in_contract``.
+    """
+
+    code = "tool_disabled"
+
+    def __init__(self, tool: str, payload: Dict[str, Any]):
+        self.reason = "not_in_contract" if payload.get("reason") == "not_in_contract" else "turned_off"
+        super().__init__(tool, payload)
+        self.switch = str(payload.get("switch") or self.tool)
+        self.details_url = ""
+
+    @property
+    def state(self) -> str:
+        return "not included in the organization contract" if self.reason == "not_in_contract" else "turned off"
+
+    @property
+    def why(self) -> str:
+        return f"is {self.state}"
+
+
+class QuotaExceeded(NotRun):
+    """``code: quota_exceeded`` -- the credits for the call are used up (empty wallet, a balance too low
+    for this call, a member's monthly limit, a plan's allowance). ``message`` says which."""
+
+    code = "quota_exceeded"
+
+    @property
+    def why(self) -> str:
+        return "did not run because the credits for it are used up (QUOTA_EXCEEDED)"
+
+
+class RateLimited(NotRun):
+    """``code: rate_limited`` -- too many requests. ``retry_after_seconds`` is the whole number of
+    seconds until the window ends, or ``None`` when the backend sent none."""
+
+    code = "rate_limited"
+
+    def __init__(self, tool: str, payload: Dict[str, Any]):
+        seconds = payload.get("retryAfterSeconds")
+        usable = (isinstance(seconds, (int, float)) and not isinstance(seconds, bool)
+                  and math.isfinite(seconds) and seconds > 0)
+        self.retry_after_seconds: Optional[int] = math.ceil(seconds) if usable else None
+        super().__init__(tool, payload)
+
+    @property
+    def wait(self) -> str:
+        return f"about {self.retry_after_seconds} seconds" if self.retry_after_seconds else "a moment"
+
+    @property
+    def why(self) -> str:
+        return "did not run because too many requests were sent (RATE_LIMITED)"
+
+
+_NOT_RUN = {cls.code: cls for cls in (ToolDisabled, QuotaExceeded, RateLimited)}
+
+
+def _auth_error(text: str, headers: Dict[str, str]) -> AuthError:
+    """The ``AuthError`` for a 401: an account state when the body or ``WWW-Authenticate`` names one."""
+    state: Any = None
+    try:
+        body = json.loads(text)
+        state = body.get("error_description") if isinstance(body, dict) else None
+    except ValueError:
+        pass
+    if not isinstance(state, str):
+        match = re.search(r'error_description="([^"]*)"', headers.get("www-authenticate", ""))
+        state = match.group(1) if match else ""
+    if state in ACCOUNT_STATES:
+        return AuthError(ACCOUNT_STATES[state], state=state)
+    return AuthError("Agent Looker rejected the token (401)")
 
 
 def _request(url: str, method: str, headers: Dict[str, str], body: Optional[bytes],
@@ -52,7 +186,15 @@ def _parse_message(raw: str) -> Dict[str, Any]:
 
 def call_tool(name: str, arguments: Dict[str, Any], *, url: Optional[str] = None,
               token: Optional[str] = None, timeout: Optional[float] = None) -> Dict[str, Any]:
-    """Call one Agent Looker MCP tool and return its first JSON ``content`` item as a dict."""
+    """Call one Agent Looker MCP tool and return its first JSON ``content`` item as a dict.
+
+    Raises a ``NotRun`` subclass (``ToolDisabled``, ``QuotaExceeded``, ``RateLimited``) when that item
+    says the tool was not run; the item is recognised by its ``code``, before any verdict field is
+    read. Raises ``AuthError`` for a 401, with ``state`` set when the backend refuses the account.
+    Everything else that goes wrong (transport, any other HTTP status such as 413 or 429, an
+    ``isError`` result such as an internal error or an input over the length limit) raises
+    ``AgentLookerError``.
+    """
     url = url or config.mcp_url()
     token = token or config.api_token()
     timeout = float(timeout or config.setting("timeout_seconds") or 10)
@@ -71,7 +213,7 @@ def call_tool(name: str, arguments: Dict[str, Any], *, url: Optional[str] = None
     }).encode()
     status, resp_headers, text = _request(url, "POST", headers, init, timeout)
     if status == 401:
-        raise AuthError("Agent Looker rejected the token (401)")
+        raise _auth_error(text, resp_headers)
     if status >= 400:
         raise AgentLookerError(f"initialize failed with HTTP {status}: {text[:200]}")
     session_id = resp_headers.get("mcp-session-id")
@@ -81,9 +223,9 @@ def call_tool(name: str, arguments: Dict[str, Any], *, url: Optional[str] = None
     call = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                        "params": {"name": name, "arguments": arguments}}).encode()
     try:
-        status, _, text = _request(url, "POST", call_headers, call, timeout)
+        status, call_resp_headers, text = _request(url, "POST", call_headers, call, timeout)
         if status == 401:
-            raise AuthError("Agent Looker rejected the token (401)")
+            raise _auth_error(text, call_resp_headers)
         if status >= 400:
             raise AgentLookerError(f"tools/call {name} failed with HTTP {status}: {text[:200]}")
         message = _parse_message(text)
@@ -103,6 +245,10 @@ def call_tool(name: str, arguments: Dict[str, Any], *, url: Optional[str] = None
         except (TypeError, ValueError):
             continue
         if isinstance(parsed, dict):
+            code = parsed.get("code")
+            not_run = _NOT_RUN.get(code) if isinstance(code, str) else None
+            if not_run:
+                raise not_run(name, parsed)
             return parsed
     raise AgentLookerError(f"{name} returned no JSON content")
 
@@ -165,7 +311,11 @@ def check_url_safety(url: str, *, deep_scan: bool = False, **kw) -> Dict[str, An
 
 
 def check_text_safety(text: str, source: str, content_source: str, **kw) -> Dict[str, Any]:
-    """Returns the raw ``{action, prompt_attack, categories, ...}`` payload."""
+    """Returns the raw ``{action, prompt_attack, categories, ...}`` payload.
+
+    ``action`` is ``ALLOW``, ``FLAG``, ``BLOCK`` or ``UNKNOWN``. ``UNKNOWN`` means the scan failed or
+    timed out, so the text was *not* checked: neither a clean result nor a flagged one.
+    """
     data = call_tool("check_text_safety", {"text": text, "source": source, "content_source": content_source}, **kw)
     if "action" not in data:
         raise AgentLookerError("check_text_safety returned an unexpected payload")

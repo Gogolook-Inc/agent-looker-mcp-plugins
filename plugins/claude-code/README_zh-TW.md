@@ -48,6 +48,31 @@ PostToolUse hook: text-checker
 
 安全的 URL 仍然可能提供惡意內容。URL 檢查和內容檢查是兩層獨立的防護。
 
+### Tool 被關閉時
+
+組織的 Owner／Admin（或使用個人帳號的你）可以在 dashboard 的 **Settings > Tools** 關閉個別 tool，組織的合約也可能不包含某些 tool。被關閉的 tool 不會執行、不扣點，回傳的是 `TOOL_DISABLED`，不是判定結果。
+
+- **`check_url_safety` 關閉**：`web-checker` hook 直接放行 `WebFetch`，URL 不會被檢查。
+- **`check_text_safety` 關閉**：`text-checker` hook 不會標記任何內容，抓回來的網頁與搜尋結果不會被掃描。
+- **回報關閉**：`report_risk_url` 與 `report_risk_text` 共用一個開關，Claude 會告訴你這次無法回報。
+
+不會因為這個開關而擋下任何操作，也不會把內容說成不安全。Claude 在同一個 session 只會被告知一次，並把 Agent Looker 的訊息轉告你（該找誰，或去哪裡重新開啟）。它不會重試那個 tool，在 tool 重新開啟之前把 URL 與內容當成未經檢查。hook 每次仍會詢問，所以重新開啟後一分鐘內生效，不需要重啟。
+
+### 檢查無法執行時
+
+Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定結果，所以 hook 不會因此擋下操作，也不會把內容說成不安全。
+
+| Agent Looker 的回覆 | 意思 | 會發生什麼事 |
+|---|---|---|
+| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或方案的額度已用完 | `WebFetch` 照常放行，不標記任何內容。Claude 在同一個 session 只會被告知一次，並把 Agent Looker 的訊息（該找誰，或去哪裡購買點數）連同用量頁面轉告你 |
+| `RATE_LIMITED` | 短時間內送出太多請求 | 同上。訊息會說明要等幾秒 |
+| `check_text_safety` 回 `NOT CHECKED (UNKNOWN)` | 掃描失敗或逾時 | Claude 會被告知這段內容沒有被掃描，並把它當成未經驗證的內容。不會說成不安全 |
+| 帳號被拒絕：`account_removed`、`membership_pending`、`membership_declined`、`organization_suspended` | 你已被移出組織、加入申請還在等待核准或已被拒絕，或是組織被停用。重新登入無法解決 | `WebFetch` 照常放行，不標記任何內容。Claude 在同一個 session 只會被告知一次，並告訴你該怎麼處理 |
+| `Error: … (ref: err_…)`，或 `Error: Agent Looker billing is temporarily unavailable …` | 內部錯誤或逾時，或是當下無法扣點 | hook 直接放行，不另外提示（失敗時放行）。Claude 自己呼叫 tool 時會重試一次，並把 `ref` 告訴你 |
+| 輸入超過上限：`text` 100,000 字元、`url` 8,192 字元，或整個請求超過約 100 KB | 太長，無法檢查 | 不檢查，hook 也不提示。所以非常長的網頁不會被掃描 |
+
+以上情況 Claude 都把 URL 與內容當成未經檢查。hook 每次仍會詢問，所以補了點數、限流時間過了或帳號恢復之後，檢查會自己恢復。
+
 ## 系統需求
 
 - [Node.js](https://nodejs.org) >= 18

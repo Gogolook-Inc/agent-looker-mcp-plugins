@@ -23,7 +23,7 @@
 | `report-risk-url` | `report_risk_url` |
 | `report-risk-text` | `report_risk_text` |
 
-**System prompt 區段** 把五條 Agent Looker 安全規則固定寫進每個新 session。
+**System prompt 區段** 把 Agent Looker 安全規則固定寫進每個新 session。
 
 ```
 web_extract(urls) / browser_navigate(url)
@@ -36,6 +36,31 @@ pre_tool_call ── check_url_safety ──UNSAFE───> 擋下，威脅類�
 transform_tool_result ── check_text_safety ──FLAG/BLOCK──> 結果前加警告
                                            ──ALLOW───────> 結果不變
 ```
+
+### Tool 被關閉時
+
+組織的 Owner／Admin（或使用個人帳號的你）可以在 dashboard 的 **Settings > Tools** 關閉個別 tool，組織的合約也可能不包含某些 tool。被關閉的 tool 不會執行、不扣點，回傳的是 `TOOL_DISABLED`，不是判定結果。
+
+- **`check_url_safety` 關閉**：`pre_tool_call` 直接放行 `web_extract` 與 `browser_navigate`，即使開了 `fail_closed` 也一樣。Agent Looker 連不上、回錯誤、點數用完或被限流時，仍照 `fail_closed` 處理（見下方）。
+- **`check_text_safety` 關閉**：`transform_tool_result` 不加任何警告，結果不會被掃描。
+- **回報關閉**：`report_risk_url` 與 `report_risk_text` 共用一個開關，模型會告訴你這次無法回報。
+
+不會因為這個開關而擋下任何操作，也不會把內容說成不安全。同一個 session 第一次遇到時，工具結果最前面會多一段 `[AGENT LOOKER]` 說明，告訴模型這項檢查已關閉，並附上 Agent Looker 要轉告你的訊息（該找誰，或去哪裡重新開啟）；log 也會記一行。hook 每次仍會詢問，所以重新開啟後一分鐘內生效，不需要重啟。
+
+### 檢查無法執行時
+
+Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定結果，所以不會因此把內容說成不安全。和 tool 被關閉不同的是，這時檢查是想做卻做不了，所以網頁工具放不放行由 `fail_closed` 決定。
+
+| Agent Looker 的回覆 | 意思 | 會發生什麼事 |
+|---|---|---|
+| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或方案的額度已用完 | `fail_closed` 關閉（預設）：`web_extract` 與 `browser_navigate` 照常放行，同一個 session 第一次遇到時會有一段 `[AGENT LOOKER]` 說明告訴模型，並附上 Agent Looker 的訊息（該找誰，或去哪裡購買點數）與用量頁面。`fail_closed` 開啟：擋下這次呼叫，並附上同一段訊息。`web_extract` 與 `web_search` 的結果不會被掃描，也不會被標記 |
+| `RATE_LIMITED` | 短時間內送出太多請求 | 同上。訊息會說明要等幾秒 |
+| `check_text_safety` 回 `NOT CHECKED (UNKNOWN)` | 掃描失敗或逾時 | 結果最前面會多一段說明，告訴模型這段內容沒有被掃描。不會說成被標記 |
+| 帳號被拒絕：`account_removed`、`membership_pending`、`membership_declined`、`organization_suspended` | 你已被移出組織、加入申請還在等待核准或已被拒絕，或是組織被停用。重新登入無法解決 | `web_extract` 與 `browser_navigate` 會被擋下（和 token 被拒絕時一樣），訊息會說明該怎麼處理，而不是請你重新登入。`web_search` 則是同一個 session 告訴模型一次 |
+| `Error: … (ref: err_…)`，或 `Error: Agent Looker billing is temporarily unavailable …` | 內部錯誤或逾時，或是當下無法扣點 | URL 檢查照 `fail_closed` 處理；內容掃描只在 log 記一行。模型自己呼叫 tool 時會重試一次，並把 `ref` 告訴你 |
+| 輸入超過上限：`text` 100,000 字元、`url` 8,192 字元，或整個請求超過約 100 KB（hook 最多只送 `max_text_chars` 個字元） | 太長，無法檢查 | 和錯誤時相同 |
+
+hook 每次仍會詢問，所以補了點數、限流時間過了或帳號恢復之後，檢查會自己恢復。
 
 ## 需求
 
@@ -105,7 +130,7 @@ plugin 的設定表單（Capabilities → Plugins → 齒輪）會顯示 endpoin
 | `url_auto_deep_scan` | `true` | URL 不在信任快取（UNKNOWN）時自動做完整分析（10–25 秒）。關閉 = 擋下該次呼叫並告訴模型可自行要求 `deep_scan` |
 | `check_text` | `true` | `web_extract` / `web_search` 結果的內容掃描 |
 | `block_when_unauthenticated` | `true` | 未登入時拒絕網頁工具（關掉 = 警告一次後放行） |
-| `fail_closed` | `false` | Agent Looker 連不上時擋下網頁工具（預設：放行並在 log 警告） |
+| `fail_closed` | `false` | Agent Looker 連不上時擋下網頁工具（預設：放行並在 log 警告）。點數用完或被限流也算檢查做不了。tool 被關閉不算失敗，不會因此被擋 |
 | `timeout_seconds` | `10` | 單次 API 逾時；要小於 `plugins.hook_callback_timeout` |
 | `max_text_chars` | `20000` | 送給 `check_text_safety` 的結果前段長度 |
 

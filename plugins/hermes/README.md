@@ -23,7 +23,7 @@ A native [Hermes Agent](https://hermes-agent.nousresearch.com/) plugin that prot
 | `report-risk-url` | `report_risk_url` |
 | `report-risk-text` | `report_risk_text` |
 
-**System prompt section** with the five Agent Looker security rules is frozen into every new session.
+**System prompt section** with the Agent Looker security rules is frozen into every new session.
 
 ```
 web_extract(urls) / browser_navigate(url)
@@ -36,6 +36,31 @@ pre_tool_call ── check_url_safety ──UNSAFE───> blocked, threat cat
 transform_tool_result ── check_text_safety ──FLAG/BLOCK──> warning prepended to the result
                                            ──ALLOW───────> result unchanged
 ```
+
+### When a tool is turned off
+
+An organization's Owner or Admin, or you on a personal account, can turn each tool off in the dashboard under **Settings > Tools**, and an organization's contract may not include every tool. A tool that is off is not run and not charged; it answers `TOOL_DISABLED` instead of a verdict.
+
+- **`check_url_safety` off**: `pre_tool_call` lets `web_extract` and `browser_navigate` through, even with `fail_closed` on. `fail_closed` still applies when Agent Looker cannot be reached, returns an error, is out of credits or is rate limited (see below).
+- **`check_text_safety` off**: `transform_tool_result` adds no warning. Results are not scanned.
+- **Reporting off**: `report_risk_url` and `report_risk_text` share one switch. The model tells you the report could not be filed.
+
+Nothing is blocked and nothing is called unsafe because of the switch. The first time in a session, an `[AGENT LOOKER]` note on top of a tool result tells the model the check is off and gives it the message from Agent Looker to pass on (who to ask, or where to turn the tool back on); one line is also written to the log. The hooks keep asking, so turning a tool back on takes effect within a minute, without a restart.
+
+### When a check cannot run
+
+Agent Looker can also answer without running a check. None of these answers is a verdict, so nothing is called unsafe because of them. Unlike a tool that is turned off, the check is wanted and could not run, so `fail_closed` decides whether the web tools go through.
+
+| Agent Looker answers | Meaning | What happens |
+|---|---|---|
+| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or the plan's allowance | `fail_closed` off (default): `web_extract` and `browser_navigate` go through, and an `[AGENT LOOKER]` note tells the model once per session, with the message from Agent Looker (who to ask, or where to buy credits) and the usage page. `fail_closed` on: the call is blocked with that message. Results of `web_extract` and `web_search` are not scanned and nothing is flagged |
+| `RATE_LIMITED` | Too many requests were sent | Same as above. The message says how many seconds to wait |
+| `NOT CHECKED (UNKNOWN)` from `check_text_safety` | The scan failed or timed out | A note on top of the result says that this content was not scanned. It is not reported as flagged |
+| Sign-in refused: `account_removed`, `membership_pending`, `membership_declined`, `organization_suspended` | You were removed from the organization, your request to join is waiting for approval or was declined, or the organization is suspended. Signing in again does not fix these | `web_extract` and `browser_navigate` are blocked, as for any rejected token, with a message that says what to do instead of asking you to sign in again. For `web_search`, the model is told once per session |
+| `Error: … (ref: err_…)`, or `Error: Agent Looker billing is temporarily unavailable …` | An internal error or a timeout, or the credits could not be charged | Follows `fail_closed` for URLs; for content, one line in the log. When the model calls the tool itself, it retries once and gives you the `ref` |
+| Input over the limit: `text` 100,000 characters, `url` 8,192, or a request over about 100 KB (the hook sends at most `max_text_chars`) | Too long to check | Same as an error |
+
+The hooks keep asking, so the checks resume on their own once credits are added, the limit resets or the account is restored.
 
 ## Requirements
 
@@ -105,7 +130,7 @@ Stored under `plugins.entries.agent-looker.settings` in `~/.hermes/config.yaml`,
 | `url_auto_deep_scan` | `true` | When a URL is not in the trust cache (UNKNOWN), run the full analysis automatically (10–25 s). Off = block the call and tell the model it can request `deep_scan` itself |
 | `check_text` | `true` | Content scan of `web_extract` / `web_search` results |
 | `block_when_unauthenticated` | `true` | Refuse the web tools until signed in (off = warn once and allow) |
-| `fail_closed` | `false` | Block the web tools when Agent Looker is unreachable (default: allow with a warning in the log) |
+| `fail_closed` | `false` | Block the web tools when Agent Looker is unreachable (default: allow with a warning in the log). Being out of credits or rate limited counts as a check that could not run. A tool that is turned off is not a failure and is never blocked by this |
 | `timeout_seconds` | `10` | Per-request API timeout; keep it under `plugins.hook_callback_timeout` |
 | `max_text_chars` | `20000` | Head of the result sent to `check_text_safety` |
 

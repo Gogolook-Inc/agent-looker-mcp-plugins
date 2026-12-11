@@ -53,6 +53,29 @@ PreToolUse hook：將安全規則注入 Claude 的 context
 
 安全的 URL 仍然可能提供惡意內容。URL 檢查和內容檢查是兩層獨立的防護。
 
+### Tool 被關閉時
+
+組織的 Owner／Admin（或使用個人帳號的你）可以在 dashboard 的 **Settings > Tools** 關閉個別 tool，組織的合約也可能不包含某些 tool。被關閉的 tool 不會執行、不扣點，回傳的是 `TOOL_DISABLED`，不是判定結果。
+
+這時 Claude 在這個 session 剩下的時間不再呼叫那個 tool，不會在每個動作前都重試一次。它只告訴你一次，轉告 Agent Looker 的訊息（該找誰，或去哪裡重新開啟），然後繼續原本的工作，並把 URL 與內容當成未經檢查。不會因為這個開關而擋下任何操作，也不會把內容說成不安全。`report_risk_url` 與 `report_risk_text` 共用一個開關，關閉時 Claude 會告訴你這次無法回報。
+
+Cowork 沒有 script hooks，所以這是 Claude 遵守的規則，不是 plugin 強制執行的。重新開啟 tool 之後，請告訴 Claude，或開一個新的 session。
+
+### 檢查無法執行時
+
+Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定結果：沒有檢查任何東西，也沒有發現任何不安全的內容。
+
+| Agent Looker 的回覆 | 意思 | Claude 會怎麼做 |
+|---|---|---|
+| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或方案的額度已用完 | 只告訴你一次，把 Agent Looker 的訊息（該找誰，或去哪裡購買點數）連同用量頁面轉告你，並在你說點數已補上之前不再呼叫那個 tool |
+| `RATE_LIMITED` | 短時間內送出太多請求 | 只告訴你一次，並等回覆中指定的秒數過了才再呼叫那個 tool |
+| `check_text_safety` 回 `NOT CHECKED (UNKNOWN)` | 掃描失敗或逾時 | 把內容當成未經驗證，可稍後重試一次。不會把內容說成不安全 |
+| `Error: … (ref: err_…)`，或 `Error: Agent Looker billing is temporarily unavailable …` | 內部錯誤或逾時，或是當下無法扣點 | 稍後重試一次，仍失敗就告訴你，並附上 `ref`（客服用來找到那一次錯誤） |
+| 輸入超過上限：`text` 100,000 字元、`url` 8,192 字元，或整個請求超過約 100 KB | 太長，無法檢查 | 縮短輸入，或把長內容分段送出 |
+| 帳號被拒絕：`account_removed`、`membership_pending`、`membership_declined`、`organization_suspended` | 你已被移出組織、加入申請還在等待核准或已被拒絕，或是組織被停用。重新登入無法解決 | tool 無法呼叫。登入頁會顯示原因；需要組織的管理員處理，組織被停用時則要聯絡 Agent Looker |
+
+以上情況 Claude 都會繼續原本的工作，並把 URL 與內容當成未經檢查。和 tool 被關閉時一樣，這是 Claude 遵守的規則，不是 plugin 強制執行的；原因排除之後，請告訴 Claude，或開一個新的 session。
+
 ## 系統需求
 
 - 支援 plugin 的 Claude Desktop 與 [Claude Cowork](https://claude.com/docs/cowork/guide/plugins)
