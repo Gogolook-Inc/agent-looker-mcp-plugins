@@ -11,7 +11,17 @@
  *   UNKNOWN (not in the trust cache) → allow, and inject additionalContext telling Claude the
  *                         URL is unverified and how to request a full analysis (deep_scan: true,
  *                         10–25 s). The hook never deep-scans itself; Claude decides.
- *   MCP error           → allow (fail open), as before
+ *   The check did not run, and the backend says why → allow (as for any check that cannot run);
+ *                         the first time in a session, inject additionalContext telling Claude that
+ *                         URLs are not being checked and what to tell the user. Never a verdict.
+ *                           TOOL_DISABLED   check_url_safety is turned off, or not in the contract
+ *                           QUOTA_EXCEEDED  the credits for the check are used up
+ *                           RATE_LIMITED    too many requests
+ *                           HTTP 401 account_removed / membership_pending / membership_declined /
+ *                                           organization_suspended
+ *   Any other failure (network, a rejected token, HTTP 413 or 429, an `isError` result such as
+ *                         an internal error or an input over the length limit) → allow (fail open),
+ *                         as before
  */
 
 import http from "http";
@@ -20,7 +30,10 @@ import fs from "fs";
 import { URL } from "url";
 import { CLIENT_NAME, CLIENT_VERSION } from "../lib/client-info.mjs";
 import { MCP_URL, MCP_TOKEN } from "../lib/config.mjs";
-import { parseVerdict, blockReason, unknownContext, warningContext } from "../lib/verdict.mjs";
+import {
+  NOT_RUN_CODES, parseVerdict, parseNotRun, parseAccountState, blockReason, unknownContext, warningContext, notRunContext,
+} from "../lib/verdict.mjs";
+import { firstNotice, clearNotices } from "../lib/session-notice.mjs";
 
 // ── HTTP helper ───────────────────────────────────────────────────────────────
 
@@ -32,7 +45,9 @@ function request(urlStr, options, body) {
       const sessionId = res.headers["mcp-session-id"] ?? null;
       let raw = "";
       res.on("data", (chunk) => (raw += chunk));
-      res.on("end", () => resolve({ status: res.statusCode, sessionId, body: raw }));
+      res.on("end", () => resolve({
+        status: res.statusCode, sessionId, body: raw, wwwAuthenticate: res.headers["www-authenticate"] ?? "",
+      }));
     });
     req.on("error", reject);
     if (body) req.write(body);
@@ -51,6 +66,17 @@ function parseSSE(raw) {
 
 // ── MCP call ──────────────────────────────────────────────────────────────────
 
+const TOOL = "check_url_safety";
+const noticeKey = (code) => `${TOOL}:${code}`;
+
+/** Thrown when the backend refuses the account before any tool runs (HTTP 401 with a known state). */
+class AccountRefused extends Error {
+  constructor(state) {
+    super(`account refused (${state.code})`);
+    this.state = state;
+  }
+}
+
 async function checkUrl(url) {
   const headers = {
     "Content-Type": "application/json",
@@ -68,12 +94,14 @@ async function checkUrl(url) {
   });
 
   const init = await request(MCP_URL, { method: "POST", headers }, initBody);
-  if (!init.sessionId) throw new Error("No session ID from MCP server");
+  const refused = parseAccountState(init.status, init.body, init.wwwAuthenticate);
+  if (refused) throw new AccountRefused(refused);
+  if (!init.sessionId) throw new Error(`No session ID from MCP server (HTTP ${init.status})`);
 
   const callHeaders = { ...headers, "mcp-session-id": init.sessionId };
   const callBody = JSON.stringify({
     jsonrpc: "2.0", id: 2, method: "tools/call",
-    params: { name: "check_url_safety", arguments: { url } },
+    params: { name: TOOL, arguments: { url } },
   });
 
   const result = await request(MCP_URL, { method: "POST", headers: callHeaders }, callBody);
@@ -122,14 +150,27 @@ async function main() {
   const url = input.url ?? "";
   if (!url) { allow(); return; }
 
+  const sessionId = data.session_id ?? "";
+
+  /** The check did not run: allow, and say why the first time it happens in this session. */
+  const allowUnchecked = (notRun) => {
+    if (firstNotice(sessionId, noticeKey(notRun.code))) allowWithContext(notRunContext(TOOL, notRun));
+    else allow();
+  };
+
   try {
-    const verdict = parseVerdict(await checkUrl(url));
+    const result = await checkUrl(url);
+    const notRun = parseNotRun(result);
+    if (notRun) { allowUnchecked(notRun); return; }          // turned off, out of credits or rate limited
+    const verdict = parseVerdict(result);
     if (!verdict) { allow(); return; }                       // no JSON verdict in the reply
+    clearNotices(sessionId, NOT_RUN_CODES.map(noticeKey));   // the check runs (again)
     if (verdict.isSafe === false) { block(blockReason(verdict)); return; }
     if (verdict.level === "warning") { allowWithContext(warningContext(url, verdict)); return; } // low trust score, no reports
     if (verdict.isSafe === true) { allow(); return; }        // analyzed and clean, or no data
     allowWithContext(unknownContext(url));                   // not analyzed: Claude decides about deep_scan
   } catch (err) {
+    if (err instanceof AccountRefused) { allowUnchecked(err.state); return; }
     process.stderr.write(`[web-checker] MCP check failed: ${err.message}\n`);
     allow(); // fail open
   }

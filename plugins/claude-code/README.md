@@ -48,6 +48,31 @@ PostToolUse hook: text-checker
 
 A safe URL can still serve malicious content. URL checks and content checks are two independent layers.
 
+### When a tool is turned off
+
+An organization's Owner or Admin, or you on a personal account, can turn each tool off in the dashboard under **Settings > Tools**, and an organization's contract may not include every tool. A tool that is off is not run and not charged; it answers `TOOL_DISABLED` instead of a verdict.
+
+- **`check_url_safety` off**: the `web-checker` hook lets `WebFetch` through. URLs are not checked.
+- **`check_text_safety` off**: the `text-checker` hook flags nothing. Fetched pages and search results are not scanned.
+- **Reporting off**: `report_risk_url` and `report_risk_text` share one switch. Claude tells you the report could not be filed.
+
+Nothing is blocked and nothing is called unsafe because of the switch. Claude is told once per session and passes on the message from Agent Looker, which says who to ask or where to turn the tool back on. It does not retry the tool, and it treats URLs and content as unchecked until the tool is back. The hooks keep asking, so turning a tool back on takes effect within a minute, without a restart.
+
+### When a check cannot run
+
+Agent Looker can also answer without running a check. None of these answers is a verdict, so the hooks never block a request or call content unsafe because of them.
+
+| Agent Looker answers | Meaning | What happens |
+|---|---|---|
+| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or the plan's allowance | `WebFetch` goes through and nothing is flagged. Claude is told once per session and passes on the message from Agent Looker (who to ask, or where to buy credits) with the usage page |
+| `RATE_LIMITED` | Too many requests were sent | Same as above. The message says how many seconds to wait |
+| `NOT CHECKED (UNKNOWN)` from `check_text_safety` | The scan failed or timed out | Claude is told that this content was not scanned, and treats it as unverified. It is not reported as unsafe |
+| Sign-in refused: `account_removed`, `membership_pending`, `membership_declined`, `organization_suspended` | You were removed from the organization, your request to join is waiting for approval or was declined, or the organization is suspended. Signing in again does not fix these | `WebFetch` goes through and nothing is flagged. Claude is told once per session and tells you what to do |
+| `Error: … (ref: err_…)`, or `Error: Agent Looker billing is temporarily unavailable …` | An internal error or a timeout, or the credits could not be charged | The hooks let the request through and say nothing (they fail open). When Claude calls the tool itself, it retries once and gives you the `ref` |
+| Input over the limit: `text` 100,000 characters, `url` 8,192, or a request over about 100 KB | Too long to check | Not checked, and the hooks say nothing. A very long page is therefore not scanned |
+
+In all of these cases Claude treats URLs and content as unchecked. The hooks keep asking, so the checks resume on their own once credits are added, the limit resets or the account is restored.
+
 ## Requirements
 
 - [Node.js](https://nodejs.org) >= 18

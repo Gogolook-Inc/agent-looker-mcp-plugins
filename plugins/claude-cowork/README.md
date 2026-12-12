@@ -53,6 +53,29 @@ PreToolUse hook: injects security rules into Claude's context
 
 A safe URL can still serve malicious content. URL checks and content checks are two independent layers.
 
+### When a tool is turned off
+
+An organization's Owner or Admin, or you on a personal account, can turn each tool off in the dashboard under **Settings > Tools**, and an organization's contract may not include every tool. A tool that is off is not run and not charged; it answers `TOOL_DISABLED` instead of a verdict.
+
+Claude then stops calling that tool for the rest of the session instead of trying it again before every action. It tells you once, passing on the message from Agent Looker (who to ask, or where to turn the tool back on), and carries on with the task, treating URLs and content as unchecked. Nothing is blocked and nothing is called unsafe because of the switch. `report_risk_url` and `report_risk_text` share one switch; when it is off, Claude tells you the report could not be filed.
+
+Cowork has no script hooks, so this is a rule Claude follows, not something the plugin enforces. After you turn a tool back on, tell Claude or start a new session.
+
+### When a check cannot run
+
+Agent Looker can also answer without running a check. None of these answers is a verdict: nothing was checked, and nothing was found unsafe.
+
+| Agent Looker answers | Meaning | What Claude does |
+|---|---|---|
+| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or the plan's allowance | Tells you once, passing on the message from Agent Looker (who to ask, or where to buy credits) with the usage page, and stops calling the tool until you say credits are available |
+| `RATE_LIMITED` | Too many requests were sent | Tells you once, and waits the number of seconds given in the answer before calling the tool again |
+| `NOT CHECKED (UNKNOWN)` from `check_text_safety` | The scan failed or timed out | Treats the content as unverified, and may retry once after a moment. It does not call the content unsafe |
+| `Error: … (ref: err_…)`, or `Error: Agent Looker billing is temporarily unavailable …` | An internal error or a timeout, or the credits could not be charged | Retries once after a moment, then tells you and gives you the `ref`, which identifies the error for support |
+| Input over the limit: `text` 100,000 characters, `url` 8,192, or a request over about 100 KB | Too long to check | Shortens the input or sends long content in parts |
+| Sign-in refused: `account_removed`, `membership_pending`, `membership_declined`, `organization_suspended` | You were removed from the organization, your request to join is waiting for approval or was declined, or the organization is suspended. Signing in again does not fix these | The tools cannot be called. The sign-in page shows the reason; an organization admin has to fix it, or Agent Looker for a suspended organization |
+
+In all of these cases Claude carries on with the task and treats URLs and content as unchecked. As with a tool that is turned off, this is a rule Claude follows, not something the plugin enforces; after the cause is gone, tell Claude or start a new session.
+
 ## Requirements
 
 - Claude Desktop with [Claude Cowork](https://claude.com/docs/cowork/guide/plugins) and plugin support

@@ -248,7 +248,7 @@ https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>
 
 Create one Muse custom skill from each. Keep the `name`, the `description` and the body: the description is what makes the skill load at the right moment. Change only the wording about how a tool is called, so that it matches how your connector offers the four tools. Use `SKILL.md`; the `SKILL.claude.md` next to it is the wording for the Claude plugins.
 
-**3. Add the rules.** The five safety rules are in `https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/rules/agent-plugins.md`. Show them to the user, then add them unchanged to the standing instructions that Muse loads in every conversation.
+**3. Add the rules.** The safety rules are in `https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/rules/agent-plugins.md`. Show them to the user, then add them unchanged to the standing instructions that Muse loads in every conversation.
 
 If Muse does not let you create one of the three parts yourself, do the parts you can. Tell the user which part is missing, give them the text or the values for it, and let them add it in Muse's own settings. Do not report a part as done when it is not.
 
@@ -299,7 +299,7 @@ The three parts, in the order to add them:
 
 1. **The MCP server.** Follow [MCP server only](#mcp-server-only). This alone gives the four tools, and it is the part that must work before the rest is worth doing.
 2. **The skills.** `shared/skills/<name>/SKILL.md` holds the four skills (`check-url-safety`, `check-text-safety`, `report-risk-url`, `report-risk-text`) that tell a model when and how to call each tool. They are plain Markdown with `name` and `description` in the frontmatter. Put them wherever your host loads skills, commands or reusable instructions from. Use `SKILL.md`; the `SKILL.claude.md` next to it is the wording for the Claude plugins.
-3. **The rules, and hooks if the host has them.** `shared/rules/agent-plugins.md` holds the five safety rules in host-neutral wording. If the host can run something at session start or around tool calls, have it put these rules into the model's context there. If it cannot, put them into the host's standing instructions.
+3. **The rules, and hooks if the host has them.** `shared/rules/agent-plugins.md` holds the safety rules in host-neutral wording. If the host can run something at session start or around tool calls, have it put these rules into the model's context there. If it cannot, put them into the host's standing instructions.
 
 Pick the existing plugin that is closest to your host and copy its approach:
 
