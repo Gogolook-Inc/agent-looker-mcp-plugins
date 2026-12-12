@@ -302,6 +302,8 @@ def check_url_safety(url: str, *, deep_scan: bool = False, **kw) -> Dict[str, An
       decides what to do with ``status``.
     * ``threats`` -- threat type strings (old ``{threatType}`` objects are flattened).
     * ``trust_score`` -- 0-100 or ``None``; ``reasons`` -- up to five provider explanations.
+    * ``billing`` -- the result's ``billing`` block as sent (what was charged, what is left), or
+      ``None`` when the backend sent none.
     """
     arguments: Dict[str, Any] = {"url": url}
     if deep_scan:
@@ -332,6 +334,7 @@ def check_url_safety(url: str, *, deep_scan: bool = False, **kw) -> Dict[str, An
         "threats": threats or (["UNSAFE"] if unsafe else []),
         "trust_score": trust_score,
         "reasons": reasons,
+        "billing": data.get("billing") if isinstance(data.get("billing"), dict) else None,
     }
 
 
@@ -339,7 +342,8 @@ def check_text_safety(text: str, source: str, content_source: str, **kw) -> Dict
     """Returns the raw ``{action, prompt_attack, categories, ...}`` payload.
 
     ``action`` is ``ALLOW``, ``FLAG``, ``BLOCK`` or ``UNKNOWN``. ``UNKNOWN`` means the scan failed or
-    timed out, so the text was *not* checked: neither a clean result nor a flagged one.
+    timed out, so the text was *not* checked: neither a clean result nor a flagged one. The payload
+    also carries the ``billing`` block of the call.
     """
     data = call_tool("check_text_safety", {"text": text, "source": source, "content_source": content_source}, **kw)
     if "action" not in data:

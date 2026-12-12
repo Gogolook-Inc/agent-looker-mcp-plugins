@@ -34,6 +34,7 @@ import {
   NOT_RUN_CODES, parseVerdict, parseNotRun, parseAccountState, blockReason, unknownContext, warningContext, notRunContext,
 } from "../lib/verdict.mjs";
 import { firstNotice, clearNotices } from "../lib/session-notice.mjs";
+import { lowCreditsNotice } from "../lib/low-credits.mjs";
 
 // ── HTTP helper ───────────────────────────────────────────────────────────────
 
@@ -166,9 +167,15 @@ async function main() {
     if (!verdict) { allow(); return; }                       // no JSON verdict in the reply
     clearNotices(sessionId, NOT_RUN_CODES.map(noticeKey));   // the check runs (again)
     if (verdict.isSafe === false) { block(blockReason(verdict)); return; }
-    if (verdict.level === "warning") { allowWithContext(warningContext(url, verdict)); return; } // low trust score, no reports
-    if (verdict.isSafe === true) { allow(); return; }        // analyzed and clean, or no data
-    allowWithContext(unknownContext(url));                   // not analyzed: Claude decides about deep_scan
+    // The check ran: when the account's credits are running low, say so once, after any other note.
+    const low = lowCreditsNotice(sessionId, result);
+    const notes = (...texts) => texts.filter(Boolean).join("\n\n");
+    if (verdict.level === "warning") { allowWithContext(notes(warningContext(url, verdict), low)); return; } // low trust score, no reports
+    if (verdict.isSafe === true) {                           // analyzed and clean, or no data
+      if (low) allowWithContext(low); else allow();
+      return;
+    }
+    allowWithContext(notes(unknownContext(url), low));       // not analyzed: Claude decides about deep_scan
   } catch (err) {
     if (err instanceof AccountRefused) { allowUnchecked(err.state); return; }
     process.stderr.write(`[web-checker] MCP check failed: ${err.message}\n`);
