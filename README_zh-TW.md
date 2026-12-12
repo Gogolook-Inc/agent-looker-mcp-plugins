@@ -75,7 +75,7 @@ shared/                           # 各平台共用內容的唯一來源
   environments.json               #   環境 -> MCP URL 與 dashboard URL
   skills/<name>/SKILL.md          #   skill 內容（Agent Plugins、Hermes）
   skills/<name>/SKILL.claude.md   #   同一個 skill 的 Claude 版本（Claude Code、Claude Cowork）
-  rules/claude.md                 #   Claude 上注入的五條安全規則
+  rules/claude.md                 #   Claude 上注入的安全規則
   rules/agent-plugins.md          #   同一套規則，Agent Plugins 平台的寫法
 plugins/<platform>/               # 平台實際安裝的內容：自己的程式碼加上產生出來的副本
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
