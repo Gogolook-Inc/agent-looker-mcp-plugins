@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   parseVerdict, parseNotRun, parseAccountState, blockReason, unknownContext, warningContext, notRunContext,
   NOT_RUN_CODES, DEEP_SCAN_SECONDS,
+  parseCredits, lowCreditsContext,
 } from "../../lib/verdict.mjs";
 
 const mcp = (...texts) => ({ result: { content: texts.map((text) => ({ type: "text", text })) } });
@@ -312,4 +313,48 @@ test("notRunContext, account refused: names the state and passes on what the use
   assert.match(text, /Do not call check_url_safety again in this session until the user says the account works again/);
   assert.ok(text.endsWith("The Agent Looker organization is suspended. Contact Agent Looker; the checks resume once it is active again."));
   assert.doesNotMatch(text, /flagged as unsafe|blocked by safety check|MUST NOT/);
+});
+
+// ── The allowance in a result that ran (NEO-653) ─────────────────────────────
+
+const ran = (billing) => ({ result: { content: [
+  { type: "text", text: "SAFE" },
+  { type: "text", text: JSON.stringify({ url: "u", isSafe: true, billing }) },
+] } });
+const billing = (over = {}) => ({
+  creditsCharged: 3, cached: false, analysis: "quick", scope: "personal",
+  remaining: 150, monthlyLimit: 200, usedThisMonth: 50, resetsAt: "2027-01-12T00:00:00+08:00", ...over,
+});
+
+test("parseCredits: a personal account's allowance; low at a tenth or less, not at 0", () => {
+  assert.deepEqual(parseCredits(ran(billing())), { remaining: 150, limit: 200, resetsAt: "2027-01-11T16:00:00.000Z", low: false });
+  assert.equal(parseCredits(ran(billing({ remaining: 21, usedThisMonth: 179 }))).low, false);
+  assert.equal(parseCredits(ran(billing({ remaining: 20, usedThisMonth: 180 }))).low, true);
+  assert.equal(parseCredits(ran(billing({ remaining: 1, usedThisMonth: 199 }))).low, true);
+  assert.equal(parseCredits(ran(billing({ remaining: 0, usedThisMonth: 200 }))).low, false);
+});
+
+test("parseCredits: a member with a monthly limit sends no `remaining`; it is the limit less what is used", () => {
+  const member = billing({ scope: "organization", remaining: null, monthlyLimit: 1000, usedThisMonth: 950 });
+  assert.deepEqual(parseCredits(ran(member)), { remaining: 50, limit: 1000, resetsAt: "2027-01-11T16:00:00.000Z", low: true });
+  assert.equal(parseCredits(ran({ ...member, usedThisMonth: 1200 })).remaining, 0);
+});
+
+test("parseCredits: no allowance to compare with → null (a wallet, a shared wallet, numbers off, no billing block)", () => {
+  assert.equal(parseCredits(ran(billing({ scope: "organization", remaining: 5, monthlyLimit: null, usedThisMonth: null, resetsAt: null }))), null);
+  assert.equal(parseCredits(ran(billing({ remaining: null, monthlyLimit: null, usedThisMonth: null, resetsAt: null }))), null);
+  assert.equal(parseCredits(ran(billing({ monthlyLimit: 0, usedThisMonth: 0, remaining: 0 }))), null);
+  assert.equal(parseCredits(ran(billing({ monthlyLimit: "200" }))), null);
+  assert.equal(parseCredits(ran(undefined)), null);
+  assert.equal(parseCredits({ result: { content: [{ type: "text", text: "not json" }] } }), null);
+});
+
+test("lowCreditsContext: what is left, the reset time, the usage page; a notice, not a verdict", () => {
+  const text = lowCreditsContext({ remaining: 17, limit: 200, resetsAt: "2027-01-11T16:00:00.000Z", low: true }, "https://app.example/dashboard/settings/usage");
+  assert.match(text, /^Agent Looker: this account is running low on credits for the checks: 17 of 200 left for this period, and the allowance resets at 2027-01-11T16:00:00\.000Z\./);
+  assert.match(text, /the check ran and its result stands, and nothing was blocked/);
+  assert.match(text, /Tell the user once in this session, unless you already have/);
+  assert.ok(text.includes("https://app.example/dashboard/settings/usage"));
+  assert.doesNotMatch(text, /flagged as unsafe|blocked by safety check|MUST NOT|buy/i);
+  assert.doesNotMatch(lowCreditsContext({ remaining: 17, limit: 200, resetsAt: null, low: true }, "u"), /resets at/);
 });

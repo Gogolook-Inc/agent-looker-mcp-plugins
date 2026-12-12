@@ -59,6 +59,11 @@ _url_warnings: Dict[str, str] = {}
 _not_run_told: Set[Tuple[str, str, str]] = set()
 _pending_notes: Dict[str, List[str]] = {}
 
+# Credits running low (NEO-653): the sessions that have been told, and the share of the allowance
+# at or under which a session is told.
+_low_credits_told: Set[str] = set()
+LOW_CREDITS_RATIO = 0.1
+
 URL_CHECK = "check_url_safety"
 TEXT_CHECK = "check_text_safety"
 
@@ -189,6 +194,58 @@ def _forget(session: str, check: str) -> None:
         _not_run_told.discard(key)
 
 
+def _count(value: Any) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        return None
+    return value
+
+
+def _credits(billing: Any) -> Optional[Dict[str, Any]]:
+    """The allowance in a ``billing`` block: ``{remaining, limit, resets_at, low}``.
+
+    ``None`` when the account has no allowance to compare with (an organization's wallet, a member
+    without a monthly limit, an older backend). A personal account sends ``remaining``; a member
+    with a monthly limit sends only the limit and what is used. ``low`` is false at 0: the next
+    call answers ``quota_exceeded``, which has its own note.
+    """
+    if not isinstance(billing, dict):
+        return None
+    limit, used = _count(billing.get("monthlyLimit")), _count(billing.get("usedThisMonth"))
+    if not limit or used is None:
+        return None
+    remaining = _count(billing.get("remaining"))
+    if remaining is None:
+        remaining = max(0, limit - used)
+    return {"remaining": remaining, "limit": limit, "resets_at": mcp_client._utc_instant(billing.get("resetsAt")),
+            "low": 0 < remaining <= limit * LOW_CREDITS_RATIO}
+
+
+def _describe_low_credits(credits: Dict[str, Any]) -> str:
+    reset = f", and the allowance resets at {credits['resets_at']}" if credits["resets_at"] else ""
+    usage = f"{config.dashboard_url().rstrip('/')}/settings/usage"
+    return (f"[AGENT LOOKER] This account is running low on credits for the checks: {credits['remaining']:g} of "
+            f"{credits['limit']:g} left for this period{reset}. This is only a notice: the check ran and its result "
+            "stands, and nothing was blocked. When the credits run out, URLs and content stop being checked until "
+            "the reset. Tell the user once in this session, unless you already have: how many credits are left, "
+            f"when they reset (as a date in the user's own time zone), and that usage is shown at {usage}. "
+            "Do not change how you work because of this notice.")
+
+
+def _note_low_credits(session: str, billing: Any) -> None:
+    """Queue the one notice a session gets while the allowance is low; forget it once it is not."""
+    credits = _credits(billing)
+    if not credits:
+        return
+    if not credits["low"]:
+        if credits["remaining"] > 0:  # a reset or a larger allowance: low again later is said again
+            _low_credits_told.discard(session)
+        return
+    if session in _low_credits_told:
+        return
+    _low_credits_told.add(session)
+    _pending_notes.setdefault(session, []).append(_describe_low_credits(credits))
+
+
 def _not_run_block(url: str, exc: mcp_client.NotRun) -> str:
     """Block message for a check that could not run while ``fail_closed`` is on."""
     details = f" The usage page is {exc.details_url} (pass it on with the message)." if exc.details_url else ""
@@ -213,6 +270,7 @@ def pre_tool_call(tool_name: str, args: Any = None, task_id: str = "", **kwargs)
         return None
     session = _session(task_id, kwargs)
     unsafe: List[str] = []
+    billing: Any = None
     for url in urls:
         try:
             verdict = mcp_client.check_url_safety(url)
@@ -245,6 +303,7 @@ def pre_tool_call(tool_name: str, args: Any = None, task_id: str = "", **kwargs)
                 logger.warning("agent-looker: check_url_safety failed, allowing %s: %s", tool_name, exc)
             continue
         _forget(session, URL_CHECK)  # the check runs (again)
+        billing = verdict.get("billing") or billing
         if verdict["unsafe"]:
             unsafe.append(_describe_unsafe(url, verdict))
         elif verdict.get("level") == "warning":
@@ -253,6 +312,7 @@ def pre_tool_call(tool_name: str, args: Any = None, task_id: str = "", **kwargs)
     if unsafe:
         return _block("Agent Looker blocked unsafe URL(s): " + "; ".join(unsafe)
                       + ". Do not open them; tell the user which threat categories were detected.")
+    _note_low_credits(session, billing)  # the check ran: say once when the credits are running low
     return None
 
 
@@ -339,6 +399,8 @@ def transform_tool_result(tool_name: str, args: Any = None, result: Any = None, 
         return with_notes()
     _forget(session, TEXT_CHECK)  # the scan runs (again)
     action = verdict.get("action", "ALLOW")
+    if action in ("ALLOW", "UNKNOWN"):
+        _note_low_credits(session, verdict.get("billing"))  # the scan ran: say once when credits are low
     if action == "ALLOW":
         return with_notes()
     if action == "UNKNOWN":  # the scan failed or timed out: not scanned, which is not the same as flagged

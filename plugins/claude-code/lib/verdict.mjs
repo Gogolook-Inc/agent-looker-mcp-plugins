@@ -23,6 +23,9 @@
  *
  * None of them is a verdict, so nothing is flagged or denied because of them. The hooks let the
  * request through, as they do for any check that cannot run, and say so once.
+ *
+ * A result that did run carries a `billing` block. `parseCredits` reads the allowance from it, so
+ * the hooks can say once per session that the credits are running low (NEO-653).
  */
 
 export const DEEP_SCAN_SECONDS = "10–25 seconds";
@@ -184,6 +187,46 @@ export function notRunContext(tool, notRun) {
     "This note is not repeated while this lasts. " +
     details +
     relay
+  );
+}
+
+/** Share of the allowance at or under which the user is told that credits are running low. */
+export const LOW_CREDITS_RATIO = 0.1;
+/** Session-notice key of the low-credits notice; one for both hooks, so a session hears it once. */
+export const LOW_CREDITS_KEY = "low-credits";
+
+const count = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+
+/**
+ * The allowance in the `billing` block of a result that ran: `{ remaining, limit, resetsAt, low }`.
+ * Null when the account has no allowance to compare with (an organization's wallet, a member
+ * without a monthly limit, an older backend), so there is nothing to say.
+ *
+ * A personal account sends `remaining`; a member with a monthly limit sends only the limit and
+ * what is used. `low` is false at 0: the next call answers `quota_exceeded`, which has its own note.
+ */
+export function parseCredits(mcpResult) {
+  for (const parsed of jsonItems(mcpResult)) {
+    const billing = parsed.billing;
+    if (!billing || typeof billing !== "object") continue;
+    const limit = count(billing.monthlyLimit);
+    const used = count(billing.usedThisMonth);
+    if (!limit || used === null) return null;
+    const remaining = count(billing.remaining) ?? Math.max(0, limit - used);
+    return { remaining, limit, resetsAt: instant(billing.resetsAt), low: remaining > 0 && remaining <= limit * LOW_CREDITS_RATIO };
+  }
+  return null;
+}
+
+/** Context injected once per session when the allowance is running low. The check ran; nothing changes. */
+export function lowCreditsContext(credits, usageUrl) {
+  const reset = credits.resetsAt ? `, and the allowance resets at ${credits.resetsAt}` : "";
+  return (
+    `Agent Looker: this account is running low on credits for the checks: ${credits.remaining} of ${credits.limit} left for this period${reset}. ` +
+    "This is only a notice: the check ran and its result stands, and nothing was blocked. " +
+    "When the credits run out, URLs and content stop being checked until the reset. " +
+    "Tell the user once in this session, unless you already have: how many credits are left, when they reset (as a date in the user's own time zone)" +
+    `, and that usage is shown at ${usageUrl}. Do not change how you work because of this notice.`
   );
 }
 

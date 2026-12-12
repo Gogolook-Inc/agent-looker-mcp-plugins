@@ -62,6 +62,7 @@ This plugin has no hook that calls Agent Looker by itself. The safety rules tell
 - **Personal account**: you are on the Free plan, with an allowance of credits for each period. The period starts on the day you signed up and resets on that day every month, not on the 1st. When the allowance is used up the checks stop until the reset date, then resume on their own; there is nothing to buy.
 - **Organization**: checks are paid from the organization's credits, and an Owner or Admin may also give each member a monthly limit.
 - **Where to see it**: the dashboard under **Settings > Usage** shows what you have used, what is left and when it resets.
+- **Running low**: every check reports what is left of your allowance (a personal plan, or the monthly limit your organization gave you). When a tenth or less is left, the rules ask the agent to tell you once per session how many credits are left, when they reset and where to see your usage. Nothing is blocked and the checks keep running. An organization's shared credits have no allowance to compare with, so there is no such notice for them.
 - **Request limits**: an account can make only so many calls per minute and per hour. When the agent reads many pages in a row or in parallel, the checks over the limit are skipped, and they resume within about a minute.
 
 What happens when the credits run out or a limit is reached is described under [When a check cannot run](#when-a-check-cannot-run).

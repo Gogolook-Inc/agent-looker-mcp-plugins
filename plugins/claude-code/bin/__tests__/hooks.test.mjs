@@ -370,3 +370,83 @@ test("every other failure is handled as before: the fetch is allowed and nothing
     assert.equal(await fetched("session-a"), null);
   }
 });
+
+// ── Credits running low (NEO-653): the check ran, and the session is told once ─────────────────
+
+const billing = (remaining, over = {}) => ({
+  creditsCharged: 3, cached: false, analysis: "quick", scope: "personal",
+  remaining, monthlyLimit: 200, usedThisMonth: 200 - remaining, resetsAt: "2027-01-11T16:00:00.000Z", ...over,
+});
+const withBilling = ([text, body], block) => [text, json({ ...JSON.parse(body), billing: block })];
+const LOW = /^Agent Looker: this account is running low on credits for the checks: 17 of 200 left for this period, and the allowance resets at 2027-01-11T16:00:00\.000Z\./;
+
+test("web-checker: plenty of credits left → nothing is said", async () => {
+  replies.check_url_safety = withBilling(SAFE, billing(150));
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+  replies.check_url_safety = withBilling(SAFE, billing(21));
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+});
+
+test("web-checker: a tenth or less left → allowed, told once per session with what is left, the reset time and the usage page", async () => {
+  replies.check_url_safety = withBilling(SAFE, billing(17));
+  const first = await webFetch("session-a");
+  assert.equal(first.permissionDecision, "allow");
+  assert.match(first.additionalContext, LOW);
+  assert.match(first.additionalContext, /\/dashboard\/settings\/usage\./);
+  assert.doesNotMatch(first.additionalContext, /flagged as unsafe|blocked by safety check|MUST NOT/);
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+  assert.match((await webFetch("session-b")).additionalContext, LOW); // another session has not heard it
+});
+
+test("the two hooks share the notice: said by one, it is not repeated by the other", async () => {
+  replies.check_url_safety = withBilling(SAFE, billing(17));
+  replies.check_text_safety = withBilling(ALLOW, billing(14));
+  assert.match((await webFetch("session-a")).additionalContext, LOW);
+  assert.equal(await fetched("session-a"), null);
+  const first = await fetched("session-b");
+  assert.equal(first.hookEventName, "PostToolUse");
+  assert.match(first.additionalContext, /14 of 200 left for this period/);
+  assert.deepEqual(await webFetch("session-b"), PLAIN_ALLOW);
+});
+
+test("the notice comes after the hook's own note, and never with a denial or a flagged result", async () => {
+  const notAnalyzed = ["UNKNOWN", json({ url: "u", status: "not_analyzed", isSafe: null, level: null, threats: [], trustScore: null, reasons: [] })];
+  replies.check_url_safety = withBilling(UNSAFE, billing(17));
+  const denied = await webFetch("session-a");
+  assert.equal(denied.permissionDecision, "deny");
+  assert.equal(denied.additionalContext, undefined);
+
+  replies.check_text_safety = withBilling(FLAG, billing(17));
+  assert.doesNotMatch((await fetched("session-a")).additionalContext, /running low/);
+
+  replies.check_url_safety = withBilling(notAnalyzed, billing(17)); // not said yet: the denial and the flag kept it
+  const both = (await webFetch("session-a")).additionalContext;
+  assert.match(both, /^Agent Looker: "https:\/\/example\.test\/page" has NOT been analyzed yet/);
+  assert.match(both, /\n\nAgent Looker: this account is running low on credits/);
+});
+
+test("a member with a monthly limit is told too; a wallet, a shared wallet and an empty allowance are not", async () => {
+  replies.check_url_safety = withBilling(SAFE, billing(null, { scope: "organization", monthlyLimit: 1000, usedThisMonth: 950 }));
+  assert.match((await webFetch("session-a")).additionalContext, /50 of 1000 left for this period/);
+  for (const block of [
+    billing(5, { scope: "organization", monthlyLimit: null, usedThisMonth: null, resetsAt: null }),
+    billing(null, { scope: "organization", monthlyLimit: null, usedThisMonth: null, resetsAt: null }),
+    billing(0),
+  ]) {
+    replies.check_url_safety = withBilling(SAFE, block);
+    assert.deepEqual(await webFetch("session-b"), PLAIN_ALLOW);
+  }
+});
+
+test("back above the threshold (a reset, a larger allowance) and low again → told again", async () => {
+  replies.check_url_safety = withBilling(SAFE, billing(17));
+  assert.ok((await webFetch("session-a")).additionalContext);
+  replies.check_url_safety = withBilling(SAFE, billing(0));    // used up: the marker stays
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+  replies.check_url_safety = withBilling(SAFE, billing(17));
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+  replies.check_url_safety = withBilling(SAFE, billing(200));  // the allowance has reset
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+  replies.check_url_safety = withBilling(SAFE, billing(9));
+  assert.match((await webFetch("session-a")).additionalContext, /9 of 200 left/);
+});
