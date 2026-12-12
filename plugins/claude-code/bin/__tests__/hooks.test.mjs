@@ -35,6 +35,23 @@ const QUOTA = [
     contacts: [{ name: "Amy", role: "owner" }, { name: "Ben", role: "admin" }], dashboardUrl: USAGE_URL, message: QUOTA_MESSAGE,
   }),
 ];
+// What a personal account (the Free plan) gets: a reset time, no purchase link, no contacts.
+const PERSONAL_QUOTA_MESSAGE = "You've used all your credits for this period. Resets 2027-01-12.";
+const PERSONAL_QUOTA = [
+  `QUOTA_EXCEEDED: Agent Looker did not run this check — your plan's credits for this period are used up. Tell the user: ${PERSONAL_QUOTA_MESSAGE} Usage: ${USAGE_URL}`,
+  json({
+    code: "quota_exceeded", reason: "plan_exhausted", required: 3, available: 0, scope: "personal", role: null,
+    organizationName: null, resetsAt: "2027-01-11T16:00:00.000Z", purchaseUrl: null, contacts: [],
+    dashboardUrl: USAGE_URL, message: PERSONAL_QUOTA_MESSAGE,
+  }),
+];
+const PERSONAL_RATE = [
+  `RATE_LIMITED: Agent Looker did not run this check — too many requests for your account. Tell the user to retry after 49 seconds. Details: ${USAGE_URL}`,
+  json({
+    code: "rate_limited", scope: "personal", limit: { perMinute: 20, perHour: 300 }, retryAfterSeconds: 49,
+    dashboardUrl: USAGE_URL, message: "You have sent too many requests. Retry after 49 seconds.",
+  }),
+];
 const RATE = [
   `RATE_LIMITED: Agent Looker did not run this check — too many requests for Acme Inc. Tell the user to retry after 37 seconds. Details: ${USAGE_URL}`,
   json({
@@ -242,6 +259,46 @@ test("web-checker: rate limited → allowed, with the wait; each reason gets its
   assert.match((await webFetch("session-a")).additionalContext, /QUOTA_EXCEEDED/);
   replies.check_url_safety = disabledReply("check_url_safety");
   assert.match((await webFetch("session-a")).additionalContext, /check_url_safety is turned off/);
+});
+
+test("web-checker: a personal plan's allowance is used up → allowed, told once with the reset time and the usage page; the check resumes by itself", async () => {
+  replies.check_url_safety = PERSONAL_QUOTA;
+  const first = await webFetch("session-a");
+  assert.equal(first.permissionDecision, "allow");
+  assert.match(first.additionalContext, /QUOTA_EXCEEDED\), so URLs are not being checked before WebFetch/);
+  assert.match(first.additionalContext, /or until the limit has reset at 2027-01-11T16:00:00\.000Z/);
+  assert.ok(first.additionalContext.includes(USAGE_URL));
+  assert.ok(first.additionalContext.endsWith(PERSONAL_QUOTA_MESSAGE));
+  assert.doesNotMatch(first.additionalContext, /buy|pricing|your admin|flagged as unsafe|MUST NOT/i);
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+
+  replies.check_url_safety = SAFE; // the allowance has reset: the hook asked again, and the check ran
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+  replies.check_url_safety = PERSONAL_QUOTA;
+  assert.ok((await webFetch("session-a")).additionalContext);
+});
+
+test("web-checker and text-checker: a personal account is rate limited → let through, with the wait, told once", async () => {
+  replies.check_url_safety = PERSONAL_RATE;
+  const limited = await webFetch("session-a");
+  assert.equal(limited.permissionDecision, "allow");
+  assert.match(limited.additionalContext, /Do not call check_url_safety again for about 49 seconds/);
+  assert.ok(limited.additionalContext.endsWith("You have sent too many requests. Retry after 49 seconds."));
+  assert.deepEqual(await webFetch("session-a"), PLAIN_ALLOW);
+
+  replies.check_text_safety = PERSONAL_RATE;
+  assert.match((await fetched("session-b")).additionalContext, /RATE_LIMITED\), so content from WebFetch and WebSearch is not being scanned/);
+  assert.equal(await fetched("session-b"), null);
+});
+
+test("text-checker: a personal plan's allowance is used up → nothing is flagged; told once with the reset time", async () => {
+  replies.check_text_safety = PERSONAL_QUOTA;
+  const first = await fetched("session-a");
+  assert.match(first.additionalContext, /QUOTA_EXCEEDED\), so content from WebFetch and WebSearch is not being scanned/);
+  assert.match(first.additionalContext, /or until the limit has reset at 2027-01-11T16:00:00\.000Z/);
+  assert.doesNotMatch(first.additionalContext, /CONTENT SAFETY|flagged as unsafe|Action: undefined|MUST NOT/);
+  assert.equal(await fetched("session-a"), null);
+  assert.equal(await fetched("session-a", "WebSearch"), null);
 });
 
 test("text-checker: out of credits or rate limited → nothing is flagged; Claude is told once per session", async () => {

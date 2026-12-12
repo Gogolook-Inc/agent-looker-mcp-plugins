@@ -37,6 +37,21 @@ transform_tool_result ── check_text_safety ──FLAG/BLOCK──> 結果前
                                            ──ALLOW───────> 結果不變
 ```
 
+### 點數
+
+檢查會消耗點數。`check_url_safety` 與 `check_text_safety` 會扣點；`report_risk_url` 與 `report_risk_text` 免費。一小時內重複檢查同一個 URL 不會再扣點，失敗的檢查也不扣點。每種檢查目前扣幾點，請看 dashboard 的 **Settings > Tools**。
+
+hook 會替你執行檢查，所以不用你或模型開口就會消耗點數：傳給 `web_extract` 或 `browser_navigate` 的每個 URL 都會檢查，`web_extract` 與 `web_search` 的結果都會掃描。模型依 session 規則自己執行的檢查也算。
+
+- **個人帳號**：你使用的是 Free 方案，每一期有固定的點數額度。週期從註冊那天起算，之後每個月的同一天重置，不是每月 1 日。額度用完後檢查會停到重置日，之後自己恢復；目前沒有地方可以購買。
+- **組織**：檢查扣的是組織的點數，Owner 或 Admin 也可能替每位成員設定每月上限。
+- **到哪裡看**：dashboard 的 **Settings > Usage** 會顯示已用、剩餘與重置時間。
+- **呼叫上限**：每個帳號每分鐘與每小時能呼叫的次數有上限。agent 連續或同時讀很多頁面時，超過上限的那幾次檢查會被跳過，大約一分鐘內恢復。
+
+點數用完或超過上限時會發生什麼，見[檢查無法執行時](#檢查無法執行時)。
+
+開啟 `fail_closed` 時，檢查做不了就會擋下網頁工具：個人方案的額度用完之後，`web_extract` 與 `browser_navigate` 會被擋到重置日；帳號超過呼叫上限的那段時間也會被擋，直到等待時間過去。
+
 ### Tool 被關閉時
 
 組織的 Owner／Admin（或使用個人帳號的你）可以在 dashboard 的 **Settings > Tools** 關閉個別 tool，組織的合約也可能不包含某些 tool。被關閉的 tool 不會執行、不扣點，回傳的是 `TOOL_DISABLED`，不是判定結果。
@@ -53,14 +68,14 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 | Agent Looker 的回覆 | 意思 | 會發生什麼事 |
 |---|---|---|
-| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或方案的額度已用完 | `fail_closed` 關閉（預設）：`web_extract` 與 `browser_navigate` 照常放行，同一個 session 第一次遇到時會有一段 `[AGENT LOOKER]` 說明告訴模型，並附上 Agent Looker 的訊息（該找誰，或去哪裡購買點數）與用量頁面。`fail_closed` 開啟：擋下這次呼叫，並附上同一段訊息。`web_extract` 與 `web_search` 的結果不會被掃描，也不會被標記 |
+| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或個人方案本期的額度已用完 | `fail_closed` 關閉（預設）：`web_extract` 與 `browser_navigate` 照常放行，同一個 session 第一次遇到時會有一段 `[AGENT LOOKER]` 說明告訴模型，並附上 Agent Looker 的訊息（該找誰、去哪裡購買點數，或個人方案的重置日）與用量頁面。`fail_closed` 開啟：擋下這次呼叫，並附上同一段訊息。`web_extract` 與 `web_search` 的結果不會被掃描，也不會被標記。個人方案沒有地方可以購買：檢查會停到重置日，之後自己恢復 |
 | `RATE_LIMITED` | 短時間內送出太多請求 | 同上。訊息會說明要等幾秒 |
 | `check_text_safety` 回 `NOT CHECKED (UNKNOWN)` | 掃描失敗或逾時 | 結果最前面會多一段說明，告訴模型這段內容沒有被掃描。不會說成被標記 |
 | 帳號被拒絕：`account_removed`、`membership_pending`、`membership_declined`、`organization_suspended` | 你已被移出組織、加入申請還在等待核准或已被拒絕，或是組織被停用。重新登入無法解決 | `web_extract` 與 `browser_navigate` 會被擋下（和 token 被拒絕時一樣），訊息會說明該怎麼處理，而不是請你重新登入。`web_search` 則是同一個 session 告訴模型一次 |
 | `Error: … (ref: err_…)`，或 `Error: Agent Looker billing is temporarily unavailable …` | 內部錯誤或逾時，或是當下無法扣點 | URL 檢查照 `fail_closed` 處理；內容掃描只在 log 記一行。模型自己呼叫 tool 時會重試一次，並把 `ref` 告訴你 |
 | 輸入超過上限：`text` 100,000 字元、`url` 8,192 字元，或整個請求超過約 100 KB（hook 最多只送 `max_text_chars` 個字元） | 太長，無法檢查 | 和錯誤時相同 |
 
-hook 每次仍會詢問，所以補了點數、限流時間過了或帳號恢復之後，檢查會自己恢復。
+hook 每次仍會詢問，所以補了點數、個人方案到了重置日、限流時間過了或帳號恢復之後，檢查會自己恢復。
 
 ## 需求
 
@@ -130,7 +145,7 @@ plugin 的設定表單（Capabilities → Plugins → 齒輪）會顯示 endpoin
 | `url_auto_deep_scan` | `true` | URL 不在信任快取（UNKNOWN）時自動做完整分析（10–25 秒）。關閉 = 擋下該次呼叫並告訴模型可自行要求 `deep_scan` |
 | `check_text` | `true` | `web_extract` / `web_search` 結果的內容掃描 |
 | `block_when_unauthenticated` | `true` | 未登入時拒絕網頁工具（關掉 = 警告一次後放行） |
-| `fail_closed` | `false` | Agent Looker 連不上時擋下網頁工具（預設：放行並在 log 警告）。點數用完或被限流也算檢查做不了。tool 被關閉不算失敗，不會因此被擋 |
+| `fail_closed` | `false` | Agent Looker 連不上時擋下網頁工具（預設：放行並在 log 警告）。點數用完或被限流也算檢查做不了，所以開啟後，個人方案的額度用完時網頁工具會被擋到重置日。tool 被關閉不算失敗，不會因此被擋 |
 | `timeout_seconds` | `10` | 單次 API 逾時；要小於 `plugins.hook_callback_timeout` |
 | `max_text_chars` | `20000` | 送給 `check_text_safety` 的結果前段長度 |
 

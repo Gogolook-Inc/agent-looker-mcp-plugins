@@ -48,6 +48,19 @@ PostToolUse hook: text-checker
 
 安全的 URL 仍然可能提供惡意內容。URL 檢查和內容檢查是兩層獨立的防護。
 
+### 點數
+
+檢查會消耗點數。`check_url_safety` 與 `check_text_safety` 會扣點；`report_risk_url` 與 `report_risk_text` 免費。一小時內重複檢查同一個 URL 不會再扣點，失敗的檢查也不扣點。每種檢查目前扣幾點，請看 dashboard 的 **Settings > Tools**。
+
+hook 會替你執行檢查，所以不用你或 Claude 開口就會消耗點數：每次 `WebFetch` 做一次 URL 檢查加一次內容掃描，每次 `WebSearch` 做一次內容掃描。Claude 依 `CLAUDE.md` 的規則自己執行的檢查也算。
+
+- **個人帳號**：你使用的是 Free 方案，每一期有固定的點數額度。週期從註冊那天起算，之後每個月的同一天重置，不是每月 1 日。額度用完後檢查會停到重置日，之後自己恢復；目前沒有地方可以購買。
+- **組織**：檢查扣的是組織的點數，Owner 或 Admin 也可能替每位成員設定每月上限。
+- **到哪裡看**：dashboard 的 **Settings > Usage** 會顯示已用、剩餘與重置時間。
+- **呼叫上限**：每個帳號每分鐘與每小時能呼叫的次數有上限。agent 連續或同時讀很多頁面時，超過上限的那幾次檢查會被跳過，大約一分鐘內恢復。
+
+點數用完或超過上限時會發生什麼，見[檢查無法執行時](#檢查無法執行時)。
+
 ### Tool 被關閉時
 
 組織的 Owner／Admin（或使用個人帳號的你）可以在 dashboard 的 **Settings > Tools** 關閉個別 tool，組織的合約也可能不包含某些 tool。被關閉的 tool 不會執行、不扣點，回傳的是 `TOOL_DISABLED`，不是判定結果。
@@ -64,14 +77,14 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 | Agent Looker 的回覆 | 意思 | 會發生什麼事 |
 |---|---|---|
-| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或方案的額度已用完 | `WebFetch` 照常放行，不標記任何內容。Claude 在同一個 session 只會被告知一次，並把 Agent Looker 的訊息（該找誰，或去哪裡購買點數）連同用量頁面轉告你 |
+| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或個人方案本期的額度已用完 | `WebFetch` 照常放行，不標記任何內容。Claude 在同一個 session 只會被告知一次，並把 Agent Looker 的訊息（該找誰、去哪裡購買點數，或個人方案的重置日）連同用量頁面轉告你。個人方案沒有地方可以購買：檢查會停到重置日，之後自己恢復 |
 | `RATE_LIMITED` | 短時間內送出太多請求 | 同上。訊息會說明要等幾秒 |
 | `check_text_safety` 回 `NOT CHECKED (UNKNOWN)` | 掃描失敗或逾時 | Claude 會被告知這段內容沒有被掃描，並把它當成未經驗證的內容。不會說成不安全 |
 | 帳號被拒絕：`account_removed`、`membership_pending`、`membership_declined`、`organization_suspended` | 你已被移出組織、加入申請還在等待核准或已被拒絕，或是組織被停用。重新登入無法解決 | `WebFetch` 照常放行，不標記任何內容。Claude 在同一個 session 只會被告知一次，並告訴你該怎麼處理 |
 | `Error: … (ref: err_…)`，或 `Error: Agent Looker billing is temporarily unavailable …` | 內部錯誤或逾時，或是當下無法扣點 | hook 直接放行，不另外提示（失敗時放行）。Claude 自己呼叫 tool 時會重試一次，並把 `ref` 告訴你 |
 | 輸入超過上限：`text` 100,000 字元、`url` 8,192 字元，或整個請求超過約 100 KB | 太長，無法檢查 | 不檢查，hook 也不提示。所以非常長的網頁不會被掃描 |
 
-以上情況 Claude 都把 URL 與內容當成未經檢查。hook 每次仍會詢問，所以補了點數、限流時間過了或帳號恢復之後，檢查會自己恢復。
+以上情況 Claude 都把 URL 與內容當成未經檢查。hook 每次仍會詢問，所以補了點數、個人方案到了重置日、限流時間過了或帳號恢復之後，檢查會自己恢復。
 
 ## 系統需求
 

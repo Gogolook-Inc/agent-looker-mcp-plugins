@@ -53,6 +53,19 @@ PreToolUse hook: injects security rules into Claude's context
 
 A safe URL can still serve malicious content. URL checks and content checks are two independent layers.
 
+### Credits
+
+Checks cost credits. `check_url_safety` and `check_text_safety` are charged; `report_risk_url` and `report_risk_text` are free. Checking the same URL again within an hour is not charged again, and a check that fails is not charged. The current cost of each check is shown in the dashboard under **Settings > Tools**.
+
+This plugin has no hook that calls Agent Looker by itself. The safety rules tell Claude to check a URL before opening it and to scan external content after reading it, so in ordinary use credits are spent on most pages Claude reads, without you asking for each check.
+
+- **Personal account**: you are on the Free plan, with an allowance of credits for each period. The period starts on the day you signed up and resets on that day every month, not on the 1st. When the allowance is used up the checks stop until the reset date, then resume on their own; there is nothing to buy.
+- **Organization**: checks are paid from the organization's credits, and an Owner or Admin may also give each member a monthly limit.
+- **Where to see it**: the dashboard under **Settings > Usage** shows what you have used, what is left and when it resets.
+- **Request limits**: an account can make only so many calls per minute and per hour. When the agent reads many pages in a row or in parallel, the checks over the limit are skipped, and they resume within about a minute.
+
+What happens when the credits run out or a limit is reached is described under [When a check cannot run](#when-a-check-cannot-run).
+
 ### When a tool is turned off
 
 An organization's Owner or Admin, or you on a personal account, can turn each tool off in the dashboard under **Settings > Tools**, and an organization's contract may not include every tool. A tool that is off is not run and not charged; it answers `TOOL_DISABLED` instead of a verdict.
@@ -67,7 +80,7 @@ Agent Looker can also answer without running a check. None of these answers is a
 
 | Agent Looker answers | Meaning | What Claude does |
 |---|---|---|
-| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or the plan's allowance | Tells you once, passing on the message from Agent Looker (who to ask, or where to buy credits) with the usage page, and stops calling the tool until you say credits are available |
+| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or a personal plan's allowance for the period | Tells you once, passing on the message from Agent Looker (who to ask, where to buy credits, or the date a personal plan resets) with the usage page, and stops calling the tool until you say credits are available or the reset date has passed. A personal plan has nothing to buy: the checks stay off until the reset date, then resume on their own |
 | `RATE_LIMITED` | Too many requests were sent | Tells you once, and waits the number of seconds given in the answer before calling the tool again |
 | `NOT CHECKED (UNKNOWN)` from `check_text_safety` | The scan failed or timed out | Treats the content as unverified, and may retry once after a moment. It does not call the content unsafe |
 | `Error: … (ref: err_…)`, or `Error: Agent Looker billing is temporarily unavailable …` | An internal error or a timeout, or the credits could not be charged | Retries once after a moment, then tells you and gives you the `ref`, which identifies the error for support |

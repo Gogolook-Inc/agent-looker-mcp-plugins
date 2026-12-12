@@ -48,6 +48,19 @@ PostToolUse hook: text-checker
 
 A safe URL can still serve malicious content. URL checks and content checks are two independent layers.
 
+### Credits
+
+Checks cost credits. `check_url_safety` and `check_text_safety` are charged; `report_risk_url` and `report_risk_text` are free. Checking the same URL again within an hour is not charged again, and a check that fails is not charged. The current cost of each check is shown in the dashboard under **Settings > Tools**.
+
+The hooks run the checks for you, so credits are used without you or Claude asking: every `WebFetch` makes one URL check and one content scan, and every `WebSearch` makes one content scan. Checks that Claude runs itself, following the rules in `CLAUDE.md`, count too.
+
+- **Personal account**: you are on the Free plan, with an allowance of credits for each period. The period starts on the day you signed up and resets on that day every month, not on the 1st. When the allowance is used up the checks stop until the reset date, then resume on their own; there is nothing to buy.
+- **Organization**: checks are paid from the organization's credits, and an Owner or Admin may also give each member a monthly limit.
+- **Where to see it**: the dashboard under **Settings > Usage** shows what you have used, what is left and when it resets.
+- **Request limits**: an account can make only so many calls per minute and per hour. When the agent reads many pages in a row or in parallel, the checks over the limit are skipped, and they resume within about a minute.
+
+What happens when the credits run out or a limit is reached is described under [When a check cannot run](#when-a-check-cannot-run).
+
 ### When a tool is turned off
 
 An organization's Owner or Admin, or you on a personal account, can turn each tool off in the dashboard under **Settings > Tools**, and an organization's contract may not include every tool. A tool that is off is not run and not charged; it answers `TOOL_DISABLED` instead of a verdict.
@@ -64,14 +77,14 @@ Agent Looker can also answer without running a check. None of these answers is a
 
 | Agent Looker answers | Meaning | What happens |
 |---|---|---|
-| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or the plan's allowance | `WebFetch` goes through and nothing is flagged. Claude is told once per session and passes on the message from Agent Looker (who to ask, or where to buy credits) with the usage page |
+| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or a personal plan's allowance for the period | `WebFetch` goes through and nothing is flagged. Claude is told once per session and passes on the message from Agent Looker (who to ask, where to buy credits, or the date a personal plan resets) with the usage page. A personal plan has nothing to buy: the checks stay off until the reset date, then resume on their own |
 | `RATE_LIMITED` | Too many requests were sent | Same as above. The message says how many seconds to wait |
 | `NOT CHECKED (UNKNOWN)` from `check_text_safety` | The scan failed or timed out | Claude is told that this content was not scanned, and treats it as unverified. It is not reported as unsafe |
 | Sign-in refused: `account_removed`, `membership_pending`, `membership_declined`, `organization_suspended` | You were removed from the organization, your request to join is waiting for approval or was declined, or the organization is suspended. Signing in again does not fix these | `WebFetch` goes through and nothing is flagged. Claude is told once per session and tells you what to do |
 | `Error: … (ref: err_…)`, or `Error: Agent Looker billing is temporarily unavailable …` | An internal error or a timeout, or the credits could not be charged | The hooks let the request through and say nothing (they fail open). When Claude calls the tool itself, it retries once and gives you the `ref` |
 | Input over the limit: `text` 100,000 characters, `url` 8,192, or a request over about 100 KB | Too long to check | Not checked, and the hooks say nothing. A very long page is therefore not scanned |
 
-In all of these cases Claude treats URLs and content as unchecked. The hooks keep asking, so the checks resume on their own once credits are added, the limit resets or the account is restored.
+In all of these cases Claude treats URLs and content as unchecked. The hooks keep asking, so the checks resume on their own once credits are added, a personal plan reaches its reset date, the limit resets or the account is restored.
 
 ## Requirements
 
