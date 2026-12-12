@@ -145,7 +145,10 @@ def _describe_not_run(check: str, exc: mcp_client.NotRun) -> str:
         again = f"for {exc.wait}"
         fallback = f"that Agent Looker is rate limited, and that its checks resume in {exc.wait}"
     else:
-        again = "in this session until the user says credits are available again"
+        # A limit that resets by itself (a personal plan, a monthly limit): nobody will come and say so.
+        reset = getattr(exc, "resets_at", "")
+        again = ("in this session until the user says credits are available again"
+                 + (f", or until the limit has reset at {reset}" if reset else ""))
         fallback = "that Agent Looker is out of credits, so its checks are not running"
     details = f" The usage page is {exc.details_url} (pass it on with the message)." if exc.details_url else ""
     # Last, because a backend message can end with an address: nothing may follow it.

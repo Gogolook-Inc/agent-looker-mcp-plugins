@@ -115,7 +115,17 @@ const RATE = {
   code: "rate_limited", scope: "organization", limit: { perMinute: 600, perHour: 20000 }, retryAfterSeconds: 37,
   dashboardUrl: USAGE_URL, message: "Acme Inc. has sent too many requests. Retry after 37 seconds.",
 };
-const plain = { reason: null, retryAfterSeconds: null, detailsUrl: null };
+// A personal account (the Free plan): the allowance resets by itself, and there is nothing to buy and nobody to ask.
+const PERSONAL_QUOTA = {
+  code: "quota_exceeded", reason: "plan_exhausted", required: 3, available: 0, scope: "personal", role: null,
+  organizationName: null, resetsAt: "2027-01-11T16:00:00.000Z", purchaseUrl: null, contacts: [],
+  dashboardUrl: USAGE_URL, message: "You've used all your credits for this period. Resets 2027-01-12.",
+};
+const PERSONAL_RATE = {
+  code: "rate_limited", scope: "personal", limit: { perMinute: 20, perHour: 300 }, retryAfterSeconds: 49,
+  dashboardUrl: USAGE_URL, message: "You have sent too many requests. Retry after 49 seconds.",
+};
+const plain = { reason: null, retryAfterSeconds: null, resetsAt: null, detailsUrl: null };
 
 test("tool_disabled is recognised by its code, and is not a verdict", () => {
   const result = mcp(DISABLED_TEXT, json(DISABLED));
@@ -152,6 +162,18 @@ test("quota_exceeded is recognised by its code: the message and the usage page a
   assert.equal(parseVerdict(result), null);
   // `reason` belongs to tool_disabled; the quota reasons are left to the backend message.
   assert.equal(parseNotRun(mcp(json({ ...QUOTA, reason: "member_limit_reached" }))).reason, null);
+});
+
+test("quota_exceeded on a personal plan: the reset time is kept, as UTC; anything that is not a time is dropped", () => {
+  assert.deepEqual(parseNotRun(mcp("QUOTA_EXCEEDED: …", json(PERSONAL_QUOTA))), {
+    ...plain, code: "quota_exceeded", tool: null, message: PERSONAL_QUOTA.message, resetsAt: "2027-01-11T16:00:00.000Z", detailsUrl: USAGE_URL,
+  });
+  assert.equal(parseNotRun(mcp(json({ ...PERSONAL_QUOTA, resetsAt: "2027-01-12T00:00:00+08:00" }))).resetsAt, "2027-01-11T16:00:00.000Z");
+  for (const junk of [null, "", "soon", 1799999999, {}]) {
+    assert.equal(parseNotRun(mcp(json({ ...PERSONAL_QUOTA, resetsAt: junk }))).resetsAt, null);
+  }
+  // Only quota_exceeded resets; a time sent with another code is ignored.
+  assert.equal(parseNotRun(mcp(json({ ...PERSONAL_RATE, resetsAt: PERSONAL_QUOTA.resetsAt }))).resetsAt, null);
 });
 
 test("rate_limited is recognised by its code, with the wait in whole seconds", () => {
@@ -245,6 +267,25 @@ test("notRunContext, quota_exceeded: not a verdict, no retry until credits are b
   // The message comes last: it can end with the address of the pricing page.
   assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${QUOTA.message}`));
   assert.doesNotMatch(text, /turned off|a setting|flagged as unsafe|blocked by safety check|MUST NOT/);
+});
+
+test("notRunContext, quota_exceeded on a personal plan: the tool may be called again once the limit has reset, and nothing is said about buying", () => {
+  const text = notRunContext("check_url_safety", parseNotRun(mcp(json(PERSONAL_QUOTA))));
+  assert.match(text, /^Agent Looker: check_url_safety did not run because the credits for it are used up \(QUOTA_EXCEEDED\)/);
+  assert.match(text, /Do not call check_url_safety again in this session until the user says credits are available again, or until the limit has reset at 2027-01-11T16:00:00\.000Z, and do not look for another way to run the check\./);
+  assert.ok(text.includes(`The usage page is ${USAGE_URL} (pass it on with the message). `));
+  assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${PERSONAL_QUOTA.message}`));
+  assert.doesNotMatch(text, /buy|pricing|admin|flagged as unsafe|MUST NOT/i);
+  // Without a reset time the sentence is the one an organization gets.
+  const none = notRunContext("check_url_safety", parseNotRun(mcp(json({ ...PERSONAL_QUOTA, resetsAt: null }))));
+  assert.match(none, /until the user says credits are available again, and do not look/);
+});
+
+test("notRunContext, rate_limited on a personal account: the same note, with the account's own message", () => {
+  const text = notRunContext("check_text_safety", parseNotRun(mcp(json(PERSONAL_RATE))));
+  assert.match(text, /Do not call check_text_safety again for about 49 seconds/);
+  assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${PERSONAL_RATE.message}`));
+  assert.doesNotMatch(text, /limit has reset/);
 });
 
 test("notRunContext, rate_limited: says how long to wait before calling the tool again", () => {

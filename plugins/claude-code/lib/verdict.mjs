@@ -15,7 +15,8 @@
  *
  *   As a tool result whose JSON carries `code` and none of the verdict fields:
  *     tool_disabled   the tool is turned off (Settings > Tools) or not in the organization's contract
- *     quota_exceeded  the credits for the call are used up (empty wallet, monthly limit, plan)
+ *     quota_exceeded  the credits for the call are used up (empty wallet, monthly limit, plan);
+ *                     `resetsAt`, when set, is when a monthly limit or a plan's allowance resets
  *     rate_limited    too many requests; `retryAfterSeconds` says when the window ends
  *   As HTTP 401 with `error_description`, before any tool runs:
  *     account_removed, membership_pending, membership_declined, organization_suspended
@@ -56,6 +57,12 @@ const link = (value) => {
   return url && url.length <= URL_MAX_CHARS && /^https?:\/\/\S+$/.test(url) ? url : null;
 };
 
+/** An ISO 8601 time, normalised to UTC; null for anything that is not a date. */
+const instant = (value) => {
+  const time = text(value) ? Date.parse(value) : NaN;
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+};
+
 /** JSON content items of an MCP tool result, in order; text items that are not JSON are skipped. */
 function jsonItems(mcpResult) {
   const items = [];
@@ -78,6 +85,8 @@ function jsonItems(mcpResult) {
  *   reason            `turned_off` or `not_in_contract` for `tool_disabled`, else null
  *   message           the backend's sentence for the user (who to ask, where to go, when to retry)
  *   retryAfterSeconds whole seconds until a `rate_limited` window ends, else null
+ *   resetsAt          when a `quota_exceeded` limit resets by itself (a member's monthly limit, a
+ *                     personal plan's allowance), as ISO 8601 UTC; null when it does not (an empty wallet)
  *   detailsUrl        the usage page sent with `quota_exceeded` and `rate_limited`, else null
  */
 export function parseNotRun(mcpResult) {
@@ -91,6 +100,7 @@ export function parseNotRun(mcpResult) {
     reason: code !== "tool_disabled" ? null : payload.reason === "not_in_contract" ? "not_in_contract" : "turned_off",
     message: oneLine(payload.message),
     retryAfterSeconds: code === "rate_limited" && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null,
+    resetsAt: code === "quota_exceeded" ? instant(payload.resetsAt) : null,
     detailsUrl: code === "tool_disabled" ? null : link(payload.dashboardUrl),
   };
 }
@@ -110,7 +120,7 @@ export function parseAccountState(status, body, wwwAuthenticate) {
   }
   if (typeof code !== "string") code = /error_description="([^"]*)"/.exec(wwwAuthenticate ?? "")?.[1];
   if (typeof code !== "string" || !Object.prototype.hasOwnProperty.call(ACCOUNT_STATES, code)) return null;
-  return { code, tool: null, reason: null, message: ACCOUNT_STATES[code], retryAfterSeconds: null, detailsUrl: null };
+  return { code, tool: null, reason: null, message: ACCOUNT_STATES[code], retryAfterSeconds: null, resetsAt: null, detailsUrl: null };
 }
 
 /**
@@ -143,11 +153,13 @@ export function notRunContext(tool, notRun) {
   }
 
   const wait = notRun.retryAfterSeconds ? `about ${notRun.retryAfterSeconds} seconds` : "a moment";
+  // A limit that resets by itself (a personal plan, a monthly limit): nobody will come and say so.
+  const reset = notRun.resetsAt ? `, or until the limit has reset at ${notRun.resetsAt}` : "";
   const { why, again, fallback } =
     notRun.code === "quota_exceeded"
       ? {
           why: "did not run because the credits for it are used up (QUOTA_EXCEEDED)",
-          again: "in this session until the user says credits are available again",
+          again: `in this session until the user says credits are available again${reset}`,
           fallback: "that Agent Looker is out of credits, so its checks are not running",
         }
       : notRun.code === "rate_limited"

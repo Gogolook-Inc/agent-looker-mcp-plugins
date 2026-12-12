@@ -12,6 +12,7 @@ import math
 import re
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
 from . import config
@@ -50,6 +51,21 @@ class AuthError(AgentLookerError):
     def __init__(self, message: str, state: str = ""):
         super().__init__(message)
         self.state = state
+
+
+def _utc_instant(value: Any) -> str:
+    """An ISO 8601 time with an offset, normalised to UTC (``2027-01-11T16:00:00.000Z``); empty for
+    anything else."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    text = value.strip()
+    try:
+        parsed = datetime.fromisoformat(text[:-1] + "+00:00" if text[-1] in "Zz" else text)
+    except ValueError:
+        return ""
+    if parsed.tzinfo is None:
+        return ""
+    return parsed.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class NotRun(AgentLookerError):
@@ -111,9 +127,18 @@ class ToolDisabled(NotRun):
 
 class QuotaExceeded(NotRun):
     """``code: quota_exceeded`` -- the credits for the call are used up (empty wallet, a balance too low
-    for this call, a member's monthly limit, a plan's allowance). ``message`` says which."""
+    for this call, a member's monthly limit, a plan's allowance). ``message`` says which.
+
+    * ``resets_at`` -- when the limit resets by itself (a member's monthly limit, a personal plan's
+      allowance), as ISO 8601 UTC; empty when it does not (an empty wallet) or the backend sent no
+      usable time.
+    """
 
     code = "quota_exceeded"
+
+    def __init__(self, tool: str, payload: Dict[str, Any]):
+        self.resets_at = _utc_instant(payload.get("resetsAt"))
+        super().__init__(tool, payload)
 
     @property
     def why(self) -> str:
