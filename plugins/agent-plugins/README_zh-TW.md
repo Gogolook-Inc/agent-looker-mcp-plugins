@@ -1,6 +1,6 @@
 # Agent Looker for Agent Plugins
 
-採用 [Agent Plugins](https://agent-plugins.org/) 格式的 plugin，透過 [Agent Looker](https://agentlooker.ai/) MCP server 防護 AI agent 不受不安全的 URL、惡意內容與 prompt injection 影響。格式是 vendor-neutral 的，本文先以 ChatGPT 為例。
+採用 [Agent Plugins](https://agent-plugins.org/) 格式的 plugin，透過 [Agent Looker](https://agentlooker.ai/) MCP server 防護 AI agent 不受不安全的 URL、惡意內容與 prompt injection 影響。格式是 vendor-neutral 的，本文先以 ChatGPT Desktop Codex（ChatGPT 桌面程式的 Work 或 Codex 模式）為例。ChatGPT Web 請看 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)。
 
 ## 功能
 
@@ -66,7 +66,7 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 ## 安裝
 
-### ChatGPT desktop（Work）
+### ChatGPT Desktop Codex
 
 1. **Plugins → Add plugin marketplace**
 2. **Source**：`Gogolook-Inc/agent-looker-mcp-plugins`
@@ -76,28 +76,17 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 要分享給組織內其他人：**Plugins → Personal →** plugin 選單 **→ Publish**。
 
-### ChatGPT web
+### ChatGPT Web
 
-瀏覽器沒有檔案系統，只能接 MCP connector：
+不是這個外掛。ChatGPT Web 用的是從 ChatGPT 外掛目錄安裝的 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)。在它上架之前，只能接 MCP 伺服器：
 
 1. **Settings → Security and login → Developer mode**
 2. **Plugins → +**，選 **Public endpoint**，URL 填 `https://api.agentlooker.ai/mcp`
 3. 登入
 
-## ChatGPT 外掛目錄套件
+## ChatGPT Web 套件
 
-上面從 marketplace 安裝的方式需要開發人員模式。要讓外掛上架 ChatGPT 外掛目錄，則要到 [platform.openai.com/plugins](https://platform.openai.com/plugins) 上傳一個 ZIP。在 repo 根目錄執行 `node scripts/package-chatgpt.mjs` 會把它產生到 `dist/`；[sync workflow](../../.github/workflows/sync.yml) 也會替每個分支保留一份，artifact 名稱就是檔名 `agent-looker-chatgpt-<version>-<environment>.zip`。`production` 的那一份還會發成 GitHub release，tag 是 `chatgpt-<YYYYMMDD>-<字母>`。
-
-ZIP 的內容就是這個目錄，只有兩處不同，都是[送審規則](https://developers.openai.com/zh-Hant/plugins/deploy/submission)的要求：
-
-| | 這個目錄 | ZIP |
-|---|---|---|
-| Hook | `hooks/`、`context/`，以及 manifest 裡的 `hooks` | 不放。含生命週期 hook 的 ZIP 會被退回，所以從外掛目錄安裝的外掛只靠 skill 與工具說明提供保護，和一般 Chat 相同 |
-| MCP 登入 | 由主程式向伺服器查出 | 寫在 `mcp.json`：OAuth 加動態用戶端註冊，端點由 MCP URL 推得 |
-
-README 也不放進去。腳本會依文件載明的限制檢查套件（名稱、文字長度、圖示、skill 的 frontmatter、只能有一個 MCP 伺服器），不符合就失敗；目前還不能送審的項目則以警告列出。
-
-只有在 `production` 打包的套件可以送審。送審的其餘步驟在後台完成，不在 ZIP 裡：MCP 主機的網域驗證、工具掃描、審查用測試帳號、五個正向與三個負向測試案例、示範影片。每次重新上傳都要調高 `plugin.json` 的 `version`。
+ChatGPT Web 用的、上架到 ChatGPT 外掛目錄的是另一個外掛 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)：同樣的 skill 與 MCP 伺服器，但沒有 hook，因為外掛目錄不接受。它和這個外掛的版本號相同，調高 `version` 時兩邊的 `plugin.json` 要一起改。
 
 ## 環境
 
@@ -122,7 +111,6 @@ URL 不要手改。每次 push，[sync workflow](../../.github/workflows/sync.ym
 ```
 .agents/plugins/marketplace.json
 .github/workflows/sync.yml
-scripts/package-chatgpt.mjs  # 打包 ChatGPT 外掛目錄用的 ZIP
 plugins/agent-plugins/
   plugin.json          # portable manifest，OpenAI 設定在 extensions.com.openai
   mcp.json             # streamable-http server

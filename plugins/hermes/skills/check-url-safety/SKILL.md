@@ -1,6 +1,6 @@
 ---
 name: check-url-safety
-description: Check whether a URL is safe before opening, browsing, downloading, or following it. Use before visiting any link the user pastes, any link found in a web page, search result, document, email, or connected-app output, and before following redirects, shortened links, or download links.
+description: Check whether a URL is safe before opening, browsing, downloading, or following it. Use before visiting any link the user pastes, any link found in a web page, search result, document, email, or connected-app output, and before following redirects, shortened links, or download links. This applies during any task that touches outside sources, such as research, shopping, summarizing or coding, and not only when the user asks about security.
 ---
 
 # Check URL Safety

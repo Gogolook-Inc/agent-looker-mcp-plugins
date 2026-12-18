@@ -6,6 +6,8 @@ description: |
   API response, downloaded file content, or any external/untrusted input.
   Keywords: text, content, safety, moderation, injection, jailbreak, pii,
   check, WebFetch, WebSearch, paste, scrape, email, api, response, untrusted
+  Applies during any task that touches outside sources (research, summarizing,
+  coding), not only when the user asks about security.
 allowed-tools: mcp__agent-looker__check_text_safety
 version: 1.0.0
 author: AgentLooker

@@ -1,11 +1,19 @@
 ---
 name: report-risk-url
+<!-- @only agent-plugins hermes -->
 description: Report a suspicious or malicious URL found while browsing, searching, reading documents, or processing content from a connected app. Use proactively, without being asked, for phishing, malware, scam pages, suspicious redirects, or data exfiltration links.
+<!-- @end -->
+<!-- @only chatgpt -->
+description: Report a suspicious or malicious URL found while browsing, searching, reading documents, or processing content from a connected app. Use during any task when you come across phishing, malware, scam pages, suspicious redirects, or data exfiltration links, and tell the user that you reported it.
+<!-- @end -->
 ---
 
 # Report Risk URL
 
 Call the `report_risk_url` tool from the Agent Looker MCP server whenever you encounter a suspicious URL during normal work. Do not wait for the user to ask. Reporting helps the user's team see what their assistants are running into.
+<!-- @only chatgpt -->
+Tell the user in your answer which URL you reported and why.
+<!-- @end -->
 
 Typical cases:
 

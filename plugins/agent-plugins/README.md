@@ -1,6 +1,6 @@
 # Agent Looker for Agent Plugins
 
-A plugin in the [Agent Plugins](https://agent-plugins.org/) format that protects AI agents from unsafe URLs, malicious content, and prompt injection via the [Agent Looker](https://agentlooker.ai/) MCP server. The format is vendor-neutral; ChatGPT is the first host this README covers.
+A plugin in the [Agent Plugins](https://agent-plugins.org/) format that protects AI agents from unsafe URLs, malicious content, and prompt injection via the [Agent Looker](https://agentlooker.ai/) MCP server. The format is vendor-neutral; ChatGPT Desktop Codex (the ChatGPT desktop app in Work or Codex mode) is the first host this README covers. For ChatGPT Web, see [`plugins/chatgpt`](../chatgpt/README.md).
 
 ## What it does
 
@@ -76,7 +76,7 @@ In all of these cases the model carries on with the task and treats URLs and con
 
 ## Installation
 
-### ChatGPT desktop (Work)
+### ChatGPT Desktop Codex
 
 1. **Plugins → Add plugin marketplace**
 2. **Source**: `Gogolook-Inc/agent-looker-mcp-plugins`
@@ -86,28 +86,17 @@ In all of these cases the model carries on with the task and treats URLs and con
 
 To share inside your organization: **Plugins → Personal →** plugin menu **→ Publish**.
 
-### ChatGPT web
+### ChatGPT Web
 
-The browser has no filesystem, so only the MCP connector applies:
+Not this plugin. ChatGPT Web gets [`plugins/chatgpt`](../chatgpt/README.md) from the ChatGPT plugin directory. Until it is listed there, only the MCP server applies:
 
 1. **Settings → Security and login → Developer mode**
 2. **Plugins → +**, choose **Public endpoint**, URL `https://api.agentlooker.ai/mcp`
 3. Sign in
 
-## ChatGPT plugin directory package
+## ChatGPT Web package
 
-Installing from the marketplace, as above, needs Developer mode. Listing the plugin in the ChatGPT plugin directory takes a ZIP uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins). `node scripts/package-chatgpt.mjs`, run at the repo root, builds it into `dist/`, and the [sync workflow](../../.github/workflows/sync.yml) keeps one per branch as a workflow artifact named after the file, `agent-looker-chatgpt-<version>-<environment>.zip`. The one from `production` is also published as a GitHub release tagged `chatgpt-<YYYYMMDD>-<letter>`.
-
-The ZIP is this directory with two differences, both required by the [submission rules](https://developers.openai.com/plugins/deploy/submission):
-
-| | This directory | The ZIP |
-|---|---|---|
-| Hooks | `hooks/`, `context/` and the manifest's `hooks` entry | Left out. A ZIP with lifecycle hooks is rejected, so a plugin installed from the directory is protected by the skills and the tool descriptions alone, as in plain Chat |
-| MCP sign-in | Found by the host from the server | Declared in `mcp.json`: OAuth with dynamic client registration, the endpoints taken from the MCP URL |
-
-The READMEs are left out as well. The script checks the package against the documented limits (name, text lengths, icons, skill frontmatter, one MCP server) and fails on a breach; what cannot be submitted yet is printed as a warning.
-
-Only a package built on `production` can be submitted. The rest of the submission happens in the dashboard and is not part of the ZIP: domain verification of the MCP host, the tool scan, a reviewer test account, five positive and three negative test cases, and a demo recording. Every new upload needs a higher `version` in `plugin.json`.
+The plugin for ChatGPT Web, the one listed in the ChatGPT plugin directory, is a separate one, [`plugins/chatgpt`](../chatgpt/README.md): the same skills and MCP server without hooks, which the directory does not accept. It carries the same version as this plugin, so raise `version` in both `plugin.json` files together.
 
 ## Environments
 
@@ -132,7 +121,6 @@ This directory is `plugins/agent-plugins/` of [agent-looker-mcp-plugins](../../R
 ```
 .agents/plugins/marketplace.json
 .github/workflows/sync.yml
-scripts/package-chatgpt.mjs  # builds the ZIP for the ChatGPT plugin directory
 plugins/agent-plugins/
   plugin.json          # portable manifest, OpenAI settings in extensions.com.openai
   mcp.json             # streamable-http server
