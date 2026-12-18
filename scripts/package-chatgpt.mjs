@@ -5,17 +5,16 @@
 //   node scripts/package-chatgpt.mjs --out <dir>   write it somewhere else
 //   node scripts/package-chatgpt.mjs --check       validate only, write nothing
 //
-// The package is plugins/agent-plugins/ with what the directory does not accept taken out and what
-// it requires put in (https://developers.openai.com/plugins/deploy/submission):
+// The package is plugins/chatgpt/, the plugin as ChatGPT gets it from the directory
+// (https://developers.openai.com/plugins/deploy/submission). Two things differ from the folder:
 //
-//   left out   hooks/, context/ and the manifest's `hooks` entry. A ZIP with lifecycle hooks is
-//              rejected; hooks only run for a plugin installed from a marketplace. The READMEs are
-//              left out too, because they describe that install.
+//   left out   the READMEs and CUSTOM_INSTRUCTIONS.md, which are for people and not for the host.
 //   added      extensions["com.openai"].auth on the MCP server. The directory requires every server
 //              to declare how it authenticates; ours uses OAuth with dynamic client registration.
+//              It is added here and not kept in mcp.json because its URLs follow the environment.
 //
-// What goes in is an allowlist (PACKAGE below), so a new file under plugins/agent-plugins/ is not
-// shipped until it is added there.
+// What goes in is an allowlist (PACKAGE below), so a new file under plugins/chatgpt/ is not shipped
+// until it is added there. A ZIP with lifecycle hooks is rejected, so the folder must not have any.
 //
 // Run scripts/sync.mjs first: the MCP URL in the package is whatever the working tree carries. Only
 // a production package can be submitted; the others are for trying the upload checks.
@@ -32,9 +31,15 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PLUGIN_DIR = path.join(ROOT, "plugins/agent-plugins");
+const PLUGIN_REL = "plugins/chatgpt";
+const PLUGIN_DIR = path.join(ROOT, PLUGIN_REL);
+// The plugin for Codex and other Agent Plugins hosts. Both carry the same version.
+const SIBLING_MANIFEST = "plugins/agent-plugins/plugin.json";
+// What a user pastes into ChatGPT's custom instructions, and the length ChatGPT accepts there.
+const CUSTOM_INSTRUCTIONS = "CUSTOM_INSTRUCTIONS.md";
+const CUSTOM_INSTRUCTIONS_MAX = 1500;
 
-// Files and directories of plugins/agent-plugins/ that go into the package.
+// Files and directories of plugins/chatgpt/ that go into the package.
 const PACKAGE = ["plugin.json", "mcp.json", "LICENSE", "assets", "skills"];
 
 // OAuth endpoints of the Agent Looker MCP server, relative to its origin. They match what the
@@ -77,7 +82,7 @@ function collect() {
   const files = new Map();
   for (const name of PACKAGE) {
     const full = path.join(PLUGIN_DIR, name);
-    if (!fs.existsSync(full)) { errors.push(`plugins/agent-plugins/${name} does not exist`); continue; }
+    if (!fs.existsSync(full)) { errors.push(`${PLUGIN_REL}/${name} does not exist`); continue; }
     if (fs.statSync(full).isDirectory()) walk(full, name, files);
     else files.set(name, fs.readFileSync(full));
   }
@@ -88,13 +93,30 @@ const json = (value) => Buffer.from(JSON.stringify(value, null, 2) + "\n");
 
 function transformManifest(files) {
   const manifest = JSON.parse(files.get("plugin.json"));
-  const openai = manifest.extensions?.["com.openai"];
-  if (openai) {
-    delete openai.hooks;
-    delete openai.apps;
+  const openai = manifest.extensions?.["com.openai"] ?? {};
+  for (const field of ["hooks", "apps"]) {
+    if (field in openai) errors.push(`${PLUGIN_REL}/plugin.json declares ${field} — the directory does not accept a plugin with ${field}`);
+  }
+  for (const name of ["hooks", "context", ".app.json"]) {
+    if (fs.existsSync(path.join(PLUGIN_DIR, name))) errors.push(`${PLUGIN_REL}/${name} must not exist — the directory does not accept it`);
+  }
+  const sibling = JSON.parse(fs.readFileSync(path.join(ROOT, SIBLING_MANIFEST), "utf8"));
+  if (manifest.version !== sibling.version) {
+    errors.push(`${PLUGIN_REL}/plugin.json is at version ${manifest.version} and ${SIBLING_MANIFEST} at ${sibling.version} — raise them together`);
   }
   files.set("plugin.json", json(manifest));
   return manifest;
+}
+
+// The block between the ``` fences is what the user pastes; ChatGPT refuses more than the limit.
+function checkCustomInstructions() {
+  const full = path.join(PLUGIN_DIR, CUSTOM_INSTRUCTIONS);
+  if (!fs.existsSync(full)) { errors.push(`${PLUGIN_REL}/${CUSTOM_INSTRUCTIONS} does not exist`); return; }
+  const block = fs.readFileSync(full, "utf8").match(/^```text\n([\s\S]*?)\n```$/m);
+  if (!block) { errors.push(`${PLUGIN_REL}/${CUSTOM_INSTRUCTIONS} must hold the text to paste in a \`\`\`text block`); return; }
+  if (block[1].length > CUSTOM_INSTRUCTIONS_MAX) {
+    errors.push(`${PLUGIN_REL}/${CUSTOM_INSTRUCTIONS}: the text to paste is ${block[1].length} characters, ChatGPT accepts ${CUSTOM_INSTRUCTIONS_MAX}`);
+  }
 }
 
 function transformMcp(files) {
@@ -403,6 +425,7 @@ function main() {
   checkManifest(manifest, files);
   const skillCount = checkSkills(manifest, files);
   checkMcp(mcp, environment);
+  checkCustomInstructions();
   checkArchive(files);
   if (errors.length) return report();
 

@@ -77,6 +77,12 @@ const PLATFORMS = {
       "context/post-context.json": hookPayload("PostToolUse", rules["agent-plugins"], 2) + "\n",
     }),
   },
+  // What scripts/package-chatgpt.mjs zips for the ChatGPT plugin directory. No hooks: a directory
+  // plugin cannot carry any, so the skills are all the guidance it ships.
+  chatgpt: {
+    dir: "plugins/chatgpt",
+    pin: ["mcp.json", "skills/{skill}/agents/openai.yaml"],
+  },
   hermes: {
     dir: "plugins/hermes",
     pin: ["config.py", "plugin.yaml"],

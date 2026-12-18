@@ -5,6 +5,8 @@ description: |
   fetch, curl, clone, download, redirect to, or otherwise interact with a URL.
   Keywords: url, link, fetch, browse, visit, navigate, open, curl, wget, clone,
   download, redirect, safety, threat
+  Applies during any task that touches outside sources (research, summarizing,
+  coding), not only when the user asks about security.
 allowed-tools: mcp__agent-looker__check_url_safety
 version: 1.2.0
 author: AgentLooker

@@ -8,7 +8,8 @@ Every [Agent Looker](https://agentlooker.ai/) plugin in one repository. Each plu
 |---|---|---|---|
 | Claude Code | [`plugins/claude-code`](plugins/claude-code) | Claude plugin, Node hooks, API token | [README](plugins/claude-code/README.md) |
 | Claude Cowork | [`plugins/claude-cowork`](plugins/claude-cowork) | Claude plugin, static hooks, OAuth | [README](plugins/claude-cowork/README.md) |
-| ChatGPT and other Agent Plugins hosts | [`plugins/agent-plugins`](plugins/agent-plugins) | [Agent Plugins](https://agent-plugins.org/) portable format | [README](plugins/agent-plugins/README.md) |
+| ChatGPT desktop (Work, Codex) and other Agent Plugins hosts | [`plugins/agent-plugins`](plugins/agent-plugins) | [Agent Plugins](https://agent-plugins.org/) portable format, with hooks | [README](plugins/agent-plugins/README.md) |
+| ChatGPT plugin directory (web and apps) | [`plugins/chatgpt`](plugins/chatgpt) | The same format without hooks, uploaded as a ZIP | [README](plugins/chatgpt/README.md) |
 | Hermes Agent | [`plugins/hermes`](plugins/hermes) | Native Hermes plugin (Python) | [README](plugins/hermes/README.md) |
 
 ## Install
@@ -73,13 +74,13 @@ ENVIRONMENT                       # production | staging | develop — the one v
 AGENT_INSTALL.md                  # install guide written for an AI agent that installs on its user's behalf
 shared/                           # single source for everything the platforms have in common
   environments.json               #   environment -> MCP URL and dashboard URL
-  skills/<name>/SKILL.md          #   skill text (Agent Plugins, Hermes)
+  skills/<name>/SKILL.md          #   skill text (Agent Plugins, ChatGPT, Hermes)
   skills/<name>/SKILL.claude.md   #   Claude variant of the same skill (Claude Code, Claude Cowork)
   rules/claude.md                 #   the security rules injected on Claude
   rules/agent-plugins.md          #   the same rules worded for Agent Plugins hosts
 plugins/<platform>/               # what a platform installs: its own code plus generated copies
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
-scripts/package-chatgpt.mjs       # plugins/agent-plugins/ -> dist/*.zip for the ChatGPT plugin directory
+scripts/package-chatgpt.mjs       # plugins/chatgpt/ -> dist/*.zip for the ChatGPT plugin directory
 .github/workflows/sync.yml        # checks pull requests, auto-syncs on push, builds the ChatGPT ZIP
 ```
 
@@ -93,7 +94,7 @@ Each platform installs only its own `plugins/<platform>/` directory, so a plugin
 | The security rules | `shared/rules/*.md` (Hermes keeps its own in `plugins/hermes/context/rules.md`) | `node scripts/sync.mjs` |
 | An environment's URL | `shared/environments.json` | `node scripts/sync.mjs` |
 | Hooks, manifests, CLI of one platform | `plugins/<platform>/` directly | nothing |
-| Add a skill | new `shared/skills/<name>/` (for Agent Plugins also add `plugins/agent-plugins/skills/<name>/agents/openai.yaml`) | `node scripts/sync.mjs` |
+| Add a skill | new `shared/skills/<name>/` (also add `skills/<name>/agents/openai.yaml` under `plugins/agent-plugins/` and `plugins/chatgpt/`) | `node scripts/sync.mjs` |
 
 Generated files, which you should not edit: `plugins/*/skills/*/SKILL.md`, `plugins/claude-code/bin/append.md`, `plugins/claude-cowork/hooks/hooks.json`, `plugins/agent-plugins/context/*.json`, and the MCP and dashboard URLs inside the files listed under `pin` in `scripts/sync.mjs`.
 
@@ -126,13 +127,13 @@ python3 -m unittest discover -s plugins/hermes/tests
 
 ### ChatGPT plugin directory package
 
-`scripts/package-chatgpt.mjs` builds the ZIP that is uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins) to list the plugin in the ChatGPT plugin directory. It holds the skills and the MCP server of `plugins/agent-plugins/`; how it differs from that directory is described in the [plugin's README](plugins/agent-plugins/README.md#chatgpt-plugin-directory-package).
+`scripts/package-chatgpt.mjs` builds the ZIP that is uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins) to list the plugin in the ChatGPT plugin directory. It is [`plugins/chatgpt/`](plugins/chatgpt/README.md), the plugin without hooks; that README says what the script leaves out and adds.
 
 The [sync workflow](.github/workflows/sync.yml) builds it on every run and keeps it as a workflow artifact named after the file, `agent-looker-chatgpt-<version>-<environment>.zip`. The download is the ZIP itself, ready to upload. A push to `production` also publishes it as a GitHub release, and that is the one to submit: the directory requires the production MCP server.
 
 Releases are tagged `chatgpt-<YYYYMMDD>-<letter>`: the day in Taipei time, then `a` for the first release of that day, `b` for the second, up to `z`. The workflow creates the tag; do not push one by hand. A push that leaves the ZIP unchanged, such as a change to another plugin, publishes nothing.
 
-The tag is not the plugin's version. Raise `version` in `plugins/agent-plugins/plugin.json` before each new upload, because the directory rejects an upload with an unchanged version; the workflow warns when a release changes the package but not the version.
+The tag is not the plugin's version. Raise `version` in `plugins/chatgpt/plugin.json` and `plugins/agent-plugins/plugin.json` together before each new upload, because the directory rejects an upload with an unchanged version; the workflow warns when a release changes the package but not the version.
 
 Work on a branch cut from `develop` and leave `ENVIRONMENT` as `develop`; CI sets it on the other two branches.
 
@@ -145,7 +146,7 @@ Contributions are welcome. Two kinds help the most.
 A skill tells an agent when and how to call an Agent Looker MCP tool. Skills are shared by every platform, so one contribution reaches all the plugins in this repo.
 
 1. Add `shared/skills/<name>/SKILL.md` with `name` and `description` in its frontmatter. Add `SKILL.claude.md` next to it only if the Claude plugins need different wording.
-2. Add `plugins/agent-plugins/skills/<name>/agents/openai.yaml`; copy an existing one and change the `interface` block.
+2. Add `skills/<name>/agents/openai.yaml` under both `plugins/agent-plugins/` and `plugins/chatgpt/`; copy an existing one and change the `interface` block.
 3. Run `node scripts/sync.mjs` and commit the generated copies together with the source.
 
 Improving an existing skill takes the same path: edit the file under `shared/skills/`, then sync.

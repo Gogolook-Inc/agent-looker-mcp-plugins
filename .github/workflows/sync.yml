@@ -10,8 +10,8 @@
 #                    carries the URLs of the branch it comes from, by design.
 #   push          -> auto-fix: run the sync for this branch and commit whatever changed. This is the
 #                    step that gives each branch its own environment.
-#   both          -> build the ZIP for the ChatGPT plugin directory and keep it as a workflow
-#                    artifact.
+#   both          -> build the ZIP for the ChatGPT plugin directory from plugins/chatgpt/ and keep it
+#                    as a workflow artifact.
 #   push to production -> also publish that ZIP as a GitHub release, the one to submit. The tag is
 #                    chatgpt-<YYYYMMDD>-<letter>: the day in Taipei time, and a for the first
 #                    release of that day, b for the second, up to z. A push that leaves the ZIP
@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           zip=$(ls dist/*.zip)
-          version=$(jq -r .version plugins/agent-plugins/plugin.json)
+          version=$(jq -r .version plugins/chatgpt/plugin.json)
 
           previous=$(gh release list --limit 200 --json tagName --jq '[.[].tagName | select(startswith("chatgpt-"))][0] // empty')
           if [ -n "$previous" ]; then
@@ -105,7 +105,7 @@ jobs:
               exit 0
             fi
             if [ "$(unzip -p previous/*.zip plugin.json | jq -r .version)" = "$version" ]; then
-              echo "::warning::The package changed but plugins/agent-plugins/plugin.json is still at version $version, as in $previous. The ChatGPT plugin directory rejects an upload whose version is unchanged: raise it before submitting."
+              echo "::warning::The package changed but plugins/chatgpt/plugin.json is still at version $version, as in $previous. The ChatGPT plugin directory rejects an upload whose version is unchanged: raise it before submitting."
             fi
           fi
 

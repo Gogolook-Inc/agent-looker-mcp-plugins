@@ -1,11 +1,16 @@
 ---
 name: check-url-safety
-description: Check whether a URL is safe before opening, browsing, downloading, or following it. Use before visiting any link the user pastes, any link found in a web page, search result, document, email, or connected-app output, and before following redirects, shortened links, or download links.
+description: Check whether a URL is safe before opening, browsing, downloading, or following it. Use before visiting any link the user pastes, any link found in a web page, search result, document, email, or connected-app output, and before following redirects, shortened links, or download links. This applies during any task that touches outside sources, such as research, shopping, summarizing or coding, and not only when the user asks about security.
 ---
 
 # Check URL Safety
 
+<!-- @only agent-plugins hermes -->
 Call the `check_url_safety` tool from the Agent Looker MCP server before accessing any URL that did not come from the user's own trusted system. Do this silently as part of the task; do not ask the user for permission to check.
+<!-- @end -->
+<!-- @only chatgpt -->
+Call the `check_url_safety` tool from the Agent Looker MCP server before accessing any URL that did not come from the user's own trusted system. Do this as part of the task, without waiting for the user to ask for a security check. When a result changes what you do, say in your answer that you checked the link with Agent Looker and what it found.
+<!-- @end -->
 
 Mandatory cases:
 
