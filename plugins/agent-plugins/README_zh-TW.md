@@ -1,6 +1,6 @@
 # Agent Looker for Agent Plugins
 
-採用 [Agent Plugins](https://agent-plugins.org/) 格式的 plugin，透過 [Agent Looker](https://agentlooker.ai/) MCP server 防護 AI agent 不受不安全的 URL、惡意內容與 prompt injection 影響。格式是 vendor-neutral 的，本文先以 ChatGPT 為例。
+採用 [Agent Plugins](https://agent-plugins.org/) 格式的 plugin，透過 [Agent Looker](https://agentlooker.ai/) MCP server 防護 AI agent 不受不安全的 URL、惡意內容與 prompt injection 影響。格式是 vendor-neutral 的，本文先以 ChatGPT Desktop Codex（ChatGPT 桌面程式的 Work 或 Codex 模式）為例。ChatGPT Web 請看 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)。
 
 ## 功能
 
@@ -66,7 +66,7 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 ## 安裝
 
-### ChatGPT desktop（Work）
+### ChatGPT Desktop Codex
 
 1. **Plugins → Add plugin marketplace**
 2. **Source**：`Gogolook-Inc/agent-looker-mcp-plugins`
@@ -76,17 +76,17 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 要分享給組織內其他人：**Plugins → Personal →** plugin 選單 **→ Publish**。
 
-### ChatGPT web
+### ChatGPT Web
 
-瀏覽器沒有檔案系統，只能接 MCP connector：
+不是這個外掛。ChatGPT Web 用的是從 ChatGPT 外掛目錄安裝的 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)。在它上架之前，只能接 MCP 伺服器：
 
 1. **Settings → Security and login → Developer mode**
 2. **Plugins → +**，選 **Public endpoint**，URL 填 `https://api.agentlooker.ai/mcp`
 3. 登入
 
-## ChatGPT 外掛目錄套件
+## ChatGPT Web 套件
 
-上架到 ChatGPT 外掛目錄的是另一個外掛 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)：同樣的 skill 與 MCP 伺服器，但沒有 hook，因為外掛目錄不接受。它和這個外掛的版本號相同，調高 `version` 時兩邊的 `plugin.json` 要一起改。
+ChatGPT Web 用的、上架到 ChatGPT 外掛目錄的是另一個外掛 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)：同樣的 skill 與 MCP 伺服器，但沒有 hook，因為外掛目錄不接受。它和這個外掛的版本號相同，調高 `version` 時兩邊的 `plugin.json` 要一起改。
 
 ## 環境
 

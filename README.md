@@ -8,8 +8,8 @@ Every [Agent Looker](https://agentlooker.ai/) plugin in one repository. Each plu
 |---|---|---|---|
 | Claude Code | [`plugins/claude-code`](plugins/claude-code) | Claude plugin, Node hooks, API token | [README](plugins/claude-code/README.md) |
 | Claude Cowork | [`plugins/claude-cowork`](plugins/claude-cowork) | Claude plugin, static hooks, OAuth | [README](plugins/claude-cowork/README.md) |
-| ChatGPT desktop (Work, Codex) and other Agent Plugins hosts | [`plugins/agent-plugins`](plugins/agent-plugins) | [Agent Plugins](https://agent-plugins.org/) portable format, with hooks | [README](plugins/agent-plugins/README.md) |
-| ChatGPT plugin directory (web and apps) | [`plugins/chatgpt`](plugins/chatgpt) | The same format without hooks, uploaded as a ZIP | [README](plugins/chatgpt/README.md) |
+| ChatGPT Desktop Codex and other Agent Plugins hosts | [`plugins/agent-plugins`](plugins/agent-plugins) | [Agent Plugins](https://agent-plugins.org/) portable format, with hooks | [README](plugins/agent-plugins/README.md) |
+| ChatGPT Web | [`plugins/chatgpt`](plugins/chatgpt) | The same format without hooks, a ZIP for the ChatGPT plugin directory | [README](plugins/chatgpt/README.md) |
 | Hermes Agent | [`plugins/hermes`](plugins/hermes) | Native Hermes plugin (Python) | [README](plugins/hermes/README.md) |
 
 ## Install
@@ -24,7 +24,8 @@ hermes plugins install Gogolook-Inc/agent-looker-mcp-plugins/plugins/hermes --en
 ```
 
 - **Claude Cowork**: Customize → Plugins → Add marketplace → `Gogolook-Inc/agent-looker-mcp-plugins`, then install **agent-looker-for-claude-cowork**.
-- **ChatGPT desktop**: Plugins → Add plugin marketplace → Source `Gogolook-Inc/agent-looker-mcp-plugins`, Git ref `production`.
+- **ChatGPT Desktop Codex**: Plugins → Add plugin marketplace → Source `Gogolook-Inc/agent-looker-mcp-plugins`, Git ref `production`.
+- **ChatGPT Web**: install **Agent Looker** from the ChatGPT plugin directory once it is listed there. Until then, add the MCP server by its URL, `https://api.agentlooker.ai/mcp`; that gives the tools without the skills.
 
 Sign-in and the remaining steps are in each plugin's README.
 
@@ -58,7 +59,8 @@ How a tester picks an environment depends on what the platform allows:
 |---|---|
 | Claude Code | Add the marketplace at that branch, `claude plugin marketplace add Gogolook-Inc/agent-looker-mcp-plugins@staging`, then install and run `setup.mjs` without flags. Each branch's plugin defaults to its own endpoint; `setup.mjs --mcp-url <url>` overrides it. |
 | Claude Cowork | Add the testers-only marketplace `Gogolook-Inc/agent-looker-mcp-plugins-internal` and install `agent-looker-for-claude-cowork-staging` or `-develop`. Each one is the `plugins/claude-cowork` directory of that branch. The marketplace in this repo lists production only. |
-| ChatGPT | Enter `staging` or `develop` as the Git ref when adding the marketplace. |
+| ChatGPT Desktop Codex | Enter `staging` or `develop` as the Git ref when adding the marketplace. |
+| ChatGPT Web | The plugin directory lists production only. Add that environment's MCP server by its URL; the ZIP built on each branch is for trying the upload checks, not for installing. |
 | Hermes | Install the branch head with `--ref <commit SHA>`, then `hermes agent-looker login`. Or `hermes agent-looker login --mcp-url <url>` without reinstalling. |
 
 `ENVIRONMENT` at the repo root names the environment of the branch you are on. Everything else follows from it: `scripts/sync.mjs` writes that environment's URLs into the files each platform reads. Never edit those URLs by hand. On every push to one of the three branches the [sync workflow](.github/workflows/sync.yml) re-runs the sync for that branch and commits the result, so promoting develop → staging → production cannot carry the wrong URL upward.
@@ -69,18 +71,18 @@ A pull request is checked only for copies that are out of step with `shared/`. I
 
 ```
 .claude-plugin/marketplace.json   # Claude Code + Claude Cowork marketplace
-.agents/plugins/marketplace.json  # Agent Plugins marketplace (ChatGPT)
+.agents/plugins/marketplace.json  # Agent Plugins marketplace (ChatGPT Desktop Codex)
 ENVIRONMENT                       # production | staging | develop — the one value that differs per branch
 AGENT_INSTALL.md                  # install guide written for an AI agent that installs on its user's behalf
 shared/                           # single source for everything the platforms have in common
   environments.json               #   environment -> MCP URL and dashboard URL
-  skills/<name>/SKILL.md          #   skill text (Agent Plugins, ChatGPT, Hermes)
+  skills/<name>/SKILL.md          #   skill text (Agent Plugins, ChatGPT Web, Hermes)
   skills/<name>/SKILL.claude.md   #   Claude variant of the same skill (Claude Code, Claude Cowork)
   rules/claude.md                 #   the security rules injected on Claude
   rules/agent-plugins.md          #   the same rules worded for Agent Plugins hosts
 plugins/<platform>/               # what a platform installs: its own code plus generated copies
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
-scripts/package-chatgpt.mjs       # plugins/chatgpt/ -> dist/*.zip for the ChatGPT plugin directory
+scripts/package-chatgpt.mjs       # plugins/chatgpt/ (ChatGPT Web) -> dist/*.zip for the ChatGPT plugin directory
 .github/workflows/sync.yml        # checks pull requests, auto-syncs on push, builds the ChatGPT ZIP
 ```
 
@@ -125,9 +127,9 @@ npm test --prefix plugins/claude-code
 python3 -m unittest discover -s plugins/hermes/tests
 ```
 
-### ChatGPT plugin directory package
+### ChatGPT Web package
 
-`scripts/package-chatgpt.mjs` builds the ZIP that is uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins) to list the plugin in the ChatGPT plugin directory. It is [`plugins/chatgpt/`](plugins/chatgpt/README.md), the plugin without hooks; that README says what the script leaves out and adds.
+`scripts/package-chatgpt.mjs` builds the ZIP that is uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins) to list the plugin in the ChatGPT plugin directory. It is [`plugins/chatgpt/`](plugins/chatgpt/README.md), the ChatGPT Web plugin, which has no hooks; that README says what the script leaves out and adds.
 
 The [sync workflow](.github/workflows/sync.yml) builds it on every run and keeps it as a workflow artifact named after the file, `agent-looker-chatgpt-<version>-<environment>.zip`. The download is the ZIP itself, ready to upload. A push to `production` also publishes it as a GitHub release, and that is the one to submit: the directory requires the production MCP server.
 

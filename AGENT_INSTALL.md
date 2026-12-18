@@ -25,7 +25,8 @@ Match on the application your user is talking to you in, not on the model you ar
 |---|---|---|---|
 | Claude Code: the CLI, the IDE extensions, a Claude Code session in the Claude desktop app | You can run shell commands on the user's computer, the environment variable `CLAUDECODE` is `1`, and `claude --version` works | [Claude Code](#claude-code) | You run the commands; the user signs in |
 | Claude desktop app or claude.ai, in Chat or Cowork | The user says so. If you have a shell, it is a sandbox and not the user's computer | [Claude desktop app](#claude-desktop-app-chat-and-cowork) | The user clicks; you guide |
-| ChatGPT desktop app (Work / Codex) | The user says so | [ChatGPT desktop](#chatgpt-desktop) | The user clicks; you guide |
+| ChatGPT Desktop Codex: the ChatGPT desktop app in Work or Codex mode | The user says so. You work on the user's computer, with files or a terminal | [ChatGPT Desktop Codex](#chatgpt-desktop-codex) | The user clicks; you guide |
+| ChatGPT Web: chatgpt.com in a browser, or an ordinary chat in a ChatGPT app | The user says so. You have no access to the user's computer | [ChatGPT Web](#chatgpt-web) | The user clicks; you guide |
 | Hermes Agent | `hermes --version` works, or your tools include `web_extract` and `skills_list` | [Hermes Agent](#hermes-agent) | You run the commands if you have a terminal tool; otherwise the user |
 | Muse, in the Muse app (iOS, Android, Mac, web) | You are Muse. If you have a shell, it is Muse's own cloud workspace and not the user's computer | [Muse](#muse) | You set it up in the user's Muse account; the user signs in |
 | Another host that can add a plugin marketplace from a Git repository | It has plugin or marketplace settings that take a repository | [Other hosts](#other-hosts-agent-plugins-format) | The user, with the values you give them |
@@ -136,7 +137,9 @@ If a permission prompt for an Agent Looker tool still appears later, the option 
 
 More detail: [plugins/claude-cowork/README.md](plugins/claude-cowork/README.md).
 
-### ChatGPT desktop
+### ChatGPT Desktop Codex
+
+This is the plugin in `plugins/agent-plugins`: skills, the MCP server, and hooks that run on the user's computer. It applies only to the ChatGPT desktop app in Work or Codex mode. For chatgpt.com or an ordinary chat, follow [ChatGPT Web](#chatgpt-web): the hooks cannot run there.
 
 You cannot install this one either, and nothing changes in files you manage. Give the user these steps.
 
@@ -151,9 +154,23 @@ Outside production one thing changes: in step 3 the user types `<BRANCH>` into *
 
 The first time each tool runs, ChatGPT asks whether to allow the `agent-looker` MCP server to run it. The option to recommend is **Always allow**.
 
-ChatGPT in a browser has no plugins. Follow [MCP server only](#mcp-server-only) there.
-
 More detail: [plugins/agent-plugins/README.md](plugins/agent-plugins/README.md).
+
+### ChatGPT Web
+
+This is the plugin in `plugins/chatgpt`: skills and the MCP server, with no hooks. It reaches the user through the ChatGPT plugin directory, not through a marketplace added from this repository, so the steps for [ChatGPT Desktop Codex](#chatgpt-desktop-codex) do not apply. You cannot install it, and nothing changes in files you manage.
+
+1. Ask the user to open the plugin directory in ChatGPT and search for **Agent Looker**.
+2. If it is listed, the user installs it and signs in when the browser page asks: **Sign in with Google**, or the email and **Continue with email**.
+3. If ChatGPT offers to set the plugin up, the user accepts. The setup explains the plugin, offers one test check, and offers a text for ChatGPT's custom instructions that makes the checks run in every chat.
+
+If **Agent Looker** is not in the directory, it is not listed yet for this user. Follow [MCP server only](#mcp-server-only): that gives the four tools without the skills. Do not have the user upload the ZIP from this repository's releases as their own plugin. ChatGPT then installs the skills but drops the MCP server, so no check can run.
+
+Outside production there is no directory listing. Follow [MCP server only](#mcp-server-only) with that environment's `<MCP_URL>`.
+
+Nothing forces a check in ChatGPT Web. The model decides when to call the tools, so tell the user that a check can be skipped, and that the custom instructions from step 3 make it less likely.
+
+More detail: [plugins/chatgpt/README.md](plugins/chatgpt/README.md).
 
 ### Hermes Agent
 
@@ -339,7 +356,8 @@ When the tools do not show up:
 |---|---|
 | Claude Code | `claude plugin list` shows `agent-looker-for-claude-code@agent-looker` as enabled, and Claude Code was restarted after setup finished |
 | Claude desktop app | The plugin's page under **Plugins** shows `agent-looker` as **Connected**, and the session was started after the install |
-| ChatGPT desktop | The plugin is listed under **Plugins → Personal** and its connector is signed in |
+| ChatGPT Desktop Codex | The plugin is listed under **Plugins → Personal** and its connector is signed in |
+| ChatGPT Web | The plugin is installed from the plugin directory and its connector is signed in. A ZIP the user uploaded themselves has no MCP server: remove it and follow [ChatGPT Web](#chatgpt-web) |
 | Hermes Agent | `hermes agent-looker status`, or `/agent-looker status` in a session, names the right endpoint and a valid token; the session was started after the sign-in. If it still fails, restart Hermes |
 | Muse | The `agent-looker` connector is connected and offers its four tools, the four skills are listed among the custom skills, and the conversation was started after the setup |
 | MCP server only | The host lists `agent-looker` as connected and shows its four tools |

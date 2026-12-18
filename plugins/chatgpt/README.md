@@ -1,10 +1,10 @@
-# Agent Looker for ChatGPT
+# Agent Looker for ChatGPT Web
 
 [繁體中文](README_zh-TW.md)
 
-The Agent Looker plugin as it is listed in the ChatGPT plugin directory: skills plus the [Agent Looker](https://agentlooker.ai/) MCP server, with nothing that needs a local machine. This folder is what `scripts/package-chatgpt.mjs` zips for upload at [platform.openai.com/plugins](https://platform.openai.com/plugins).
+The Agent Looker plugin for ChatGPT Web (chatgpt.com and ordinary chats in the ChatGPT apps), as it is listed in the ChatGPT plugin directory: skills plus the [Agent Looker](https://agentlooker.ai/) MCP server, with nothing that needs a local machine. This folder is what `scripts/package-chatgpt.mjs` zips for upload at [platform.openai.com/plugins](https://platform.openai.com/plugins).
 
-It is not the plugin to install from a marketplace. For ChatGPT desktop in Work or Codex mode, which can run hooks, use [`plugins/agent-plugins`](../agent-plugins/README.md).
+It is not the plugin to install from a marketplace. For ChatGPT Desktop Codex (the desktop app in Work or Codex mode), which can run hooks, use [`plugins/agent-plugins`](../agent-plugins/README.md).
 
 ## What it does
 

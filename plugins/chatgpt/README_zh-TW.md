@@ -1,10 +1,10 @@
-# Agent Looker for ChatGPT
+# Agent Looker for ChatGPT Web
 
 [English](README.md)
 
-上架到 ChatGPT 外掛目錄的 Agent Looker 外掛：skill 加上 [Agent Looker](https://agentlooker.ai/) MCP 伺服器，不含任何需要本機執行的東西。`scripts/package-chatgpt.mjs` 打包的就是這個資料夾，產出的 ZIP 上傳到 [platform.openai.com/plugins](https://platform.openai.com/plugins)。
+給 ChatGPT Web（chatgpt.com 與 ChatGPT App 裡的一般對話）用的 Agent Looker 外掛，也就是上架到 ChatGPT 外掛目錄的那一份：skill 加上 [Agent Looker](https://agentlooker.ai/) MCP 伺服器，不含任何需要本機執行的東西。`scripts/package-chatgpt.mjs` 打包的就是這個資料夾，產出的 ZIP 上傳到 [platform.openai.com/plugins](https://platform.openai.com/plugins)。
 
-這不是從 marketplace 安裝的那一份。ChatGPT 桌面程式的 Work 或 Codex 模式可以執行 hook，請用 [`plugins/agent-plugins`](../agent-plugins/README_zh-TW.md)。
+這不是從 marketplace 安裝的那一份。ChatGPT Desktop Codex（桌面程式的 Work 或 Codex 模式）可以執行 hook，請用 [`plugins/agent-plugins`](../agent-plugins/README_zh-TW.md)。
 
 ## 功能
 

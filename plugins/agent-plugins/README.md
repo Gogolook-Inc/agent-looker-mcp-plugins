@@ -1,6 +1,6 @@
 # Agent Looker for Agent Plugins
 
-A plugin in the [Agent Plugins](https://agent-plugins.org/) format that protects AI agents from unsafe URLs, malicious content, and prompt injection via the [Agent Looker](https://agentlooker.ai/) MCP server. The format is vendor-neutral; ChatGPT is the first host this README covers.
+A plugin in the [Agent Plugins](https://agent-plugins.org/) format that protects AI agents from unsafe URLs, malicious content, and prompt injection via the [Agent Looker](https://agentlooker.ai/) MCP server. The format is vendor-neutral; ChatGPT Desktop Codex (the ChatGPT desktop app in Work or Codex mode) is the first host this README covers. For ChatGPT Web, see [`plugins/chatgpt`](../chatgpt/README.md).
 
 ## What it does
 
@@ -76,7 +76,7 @@ In all of these cases the model carries on with the task and treats URLs and con
 
 ## Installation
 
-### ChatGPT desktop (Work)
+### ChatGPT Desktop Codex
 
 1. **Plugins → Add plugin marketplace**
 2. **Source**: `Gogolook-Inc/agent-looker-mcp-plugins`
@@ -86,17 +86,17 @@ In all of these cases the model carries on with the task and treats URLs and con
 
 To share inside your organization: **Plugins → Personal →** plugin menu **→ Publish**.
 
-### ChatGPT web
+### ChatGPT Web
 
-The browser has no filesystem, so only the MCP connector applies:
+Not this plugin. ChatGPT Web gets [`plugins/chatgpt`](../chatgpt/README.md) from the ChatGPT plugin directory. Until it is listed there, only the MCP server applies:
 
 1. **Settings → Security and login → Developer mode**
 2. **Plugins → +**, choose **Public endpoint**, URL `https://api.agentlooker.ai/mcp`
 3. Sign in
 
-## ChatGPT plugin directory package
+## ChatGPT Web package
 
-The plugin listed in the ChatGPT plugin directory is a separate one, [`plugins/chatgpt`](../chatgpt/README.md): the same skills and MCP server without hooks, which the directory does not accept. It carries the same version as this plugin, so raise `version` in both `plugin.json` files together.
+The plugin for ChatGPT Web, the one listed in the ChatGPT plugin directory, is a separate one, [`plugins/chatgpt`](../chatgpt/README.md): the same skills and MCP server without hooks, which the directory does not accept. It carries the same version as this plugin, so raise `version` in both `plugin.json` files together.
 
 ## Environments
 
