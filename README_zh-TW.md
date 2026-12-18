@@ -132,7 +132,7 @@ node scripts/package-chatgpt.mjs --check  # 只跑 ChatGPT 套件檢查，不寫
 
 `scripts/package-chatgpt.mjs` 產生的 ZIP 是要上傳到 [platform.openai.com/plugins](https://platform.openai.com/plugins)、讓外掛上架 ChatGPT 外掛目錄用的。內容是 `plugins/agent-plugins/` 的 skill 與 MCP 伺服器；它和該目錄的差異寫在[該外掛的 README](plugins/agent-plugins/README_zh-TW.md#chatgpt-外掛目錄套件)。
 
-[sync workflow](.github/workflows/sync.yml) 每次執行都會打包，並存成 artifact `chatgpt-plugin-<分支>`。push 到 `production` 時還會發成 GitHub release，送審請用這一份：外掛目錄要求使用 production 的 MCP 伺服器。
+[sync workflow](.github/workflows/sync.yml) 每次執行都會打包，並存成 workflow 的 artifact，名稱就是檔名 `agent-looker-chatgpt-<version>-<environment>.zip`。下載下來的就是這個 ZIP 本身，可以直接上傳。push 到 `production` 時還會發成 GitHub release，送審請用這一份：外掛目錄要求使用 production 的 MCP 伺服器。
 
 release 的 tag 是 `chatgpt-<YYYYMMDD>-<字母>`：日期以台北時間為準，當天第一次 release 是 `a`、第二次是 `b`，最多到 `z`。tag 由 workflow 建立，不要手動推。如果 push 之後 ZIP 內容沒變（例如只改了別的外掛），就不會發 release。
 
