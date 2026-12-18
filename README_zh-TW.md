@@ -79,7 +79,8 @@ shared/                           # 各平台共用內容的唯一來源
   rules/agent-plugins.md          #   同一套規則，Agent Plugins 平台的寫法
 plugins/<platform>/               # 平台實際安裝的內容：自己的程式碼加上產生出來的副本
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
-.github/workflows/sync.yml        # 檢查 pull request、push 時自動同步
+scripts/package-chatgpt.mjs       # plugins/agent-plugins/ -> dist/*.zip，上傳到 ChatGPT 外掛目錄用
+.github/workflows/sync.yml        # 檢查 pull request、push 時自動同步、打包 ChatGPT 的 ZIP
 ```
 
 每個平台只會安裝自己的 `plugins/<platform>/` 目錄，plugin 執行時讀不到 `shared/`，所以共用檔案會複製進各 plugin 並 commit。
@@ -119,6 +120,23 @@ node scripts/sync.mjs --env staging   # 把工作目錄切到另一個環境
 npm test --prefix plugins/claude-code
 python3 -m unittest discover -s plugins/hermes/tests
 ```
+
+打包 ChatGPT 外掛目錄用的 ZIP：
+
+```bash
+node scripts/package-chatgpt.mjs      # 產生 dist/agent-looker-chatgpt-<version>-<environment>.zip
+node scripts/package-chatgpt.mjs --check  # 只跑 ChatGPT 套件檢查，不寫出 ZIP
+```
+
+### ChatGPT 外掛目錄套件
+
+`scripts/package-chatgpt.mjs` 產生的 ZIP 是要上傳到 [platform.openai.com/plugins](https://platform.openai.com/plugins)、讓外掛上架 ChatGPT 外掛目錄用的。內容是 `plugins/agent-plugins/` 的 skill 與 MCP 伺服器；它和該目錄的差異寫在[該外掛的 README](plugins/agent-plugins/README_zh-TW.md#chatgpt-外掛目錄套件)。
+
+[sync workflow](.github/workflows/sync.yml) 每次執行都會打包，並存成 artifact `chatgpt-plugin-<分支>`。push 到 `production` 時還會發成 GitHub release，送審請用這一份：外掛目錄要求使用 production 的 MCP 伺服器。
+
+release 的 tag 是 `chatgpt-<YYYYMMDD>-<字母>`：日期以台北時間為準，當天第一次 release 是 `a`、第二次是 `b`，最多到 `z`。tag 由 workflow 建立，不要手動推。如果 push 之後 ZIP 內容沒變（例如只改了別的外掛），就不會發 release。
+
+tag 不是外掛的版本號。每次重新上傳前仍要調高 `plugins/agent-plugins/plugin.json` 的 `version`，版本沒變的上傳會被外掛目錄退回；release 的套件內容變了但版本沒變時，workflow 會出警告。
 
 開發時從 `develop` 開分支，`ENVIRONMENT` 維持 `develop`；另外兩個分支由 CI 設定。
 

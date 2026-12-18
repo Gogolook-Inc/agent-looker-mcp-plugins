@@ -10,6 +10,12 @@
 #                    carries the URLs of the branch it comes from, by design.
 #   push          -> auto-fix: run the sync for this branch and commit whatever changed. This is the
 #                    step that gives each branch its own environment.
+#   both          -> build the ZIP for the ChatGPT plugin directory and keep it as a workflow
+#                    artifact.
+#   push to production -> also publish that ZIP as a GitHub release, the one to submit. The tag is
+#                    chatgpt-<YYYYMMDD>-<letter>: the day in Taipei time, and a for the first
+#                    release of that day, b for the second, up to z. A push that leaves the ZIP
+#                    byte-for-byte the same as the latest release publishes nothing.
 #
 # The fix commit carries no "[skip ci]": pushes made with GITHUB_TOKEN never start another workflow
 # run anyway, and GitHub reads skip markers from the whole head commit message, so a later merge
@@ -25,6 +31,12 @@ on:
 
 permissions:
   contents: write
+
+# One run per branch at a time: two runs side by side could push over each other, or pick the same
+# release letter.
+concurrency:
+  group: sync-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -59,3 +71,50 @@ jobs:
           git add -A
           git commit -m "chore: sync derived plugin files for $TARGET_ENV"
           git push
+
+      # The ZIP for the ChatGPT plugin directory. Built after the sync so that on a push it carries
+      # the branch's own MCP URL; on a pull request this step is what runs the package checks.
+      - name: Package the ChatGPT plugin
+        run: node scripts/package-chatgpt.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chatgpt-plugin-${{ github.event_name == 'push' && github.ref_name || 'pull-request' }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+      # The tag is created here, not by hand, so that it points at the commit the ZIP was built
+      # from: the one after the sync above.
+      - name: Release the production package
+        if: github.event_name == 'push' && github.ref_name == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          zip=$(ls dist/*.zip)
+          version=$(jq -r .version plugins/agent-plugins/plugin.json)
+
+          previous=$(gh release list --limit 200 --json tagName --jq '[.[].tagName | select(startswith("chatgpt-"))][0] // empty')
+          if [ -n "$previous" ]; then
+            gh release download "$previous" --pattern '*.zip' --dir previous
+            if cmp -s previous/*.zip "$zip"; then
+              echo "The package is identical to the one in $previous: nothing to release."
+              exit 0
+            fi
+            if [ "$(unzip -p previous/*.zip plugin.json | jq -r .version)" = "$version" ]; then
+              echo "::warning::The package changed but plugins/agent-plugins/plugin.json is still at version $version, as in $previous. The ChatGPT plugin directory rejects an upload whose version is unchanged: raise it before submitting."
+            fi
+          fi
+
+          day=$(TZ=Asia/Taipei date +%Y%m%d)
+          last=$(git ls-remote --tags origin "refs/tags/chatgpt-$day-*" | sed 's/.*-//' | grep -x '[a-z]' | sort | tail -n 1 || true)
+          letters=abcdefghijklmnopqrstuvwxyz
+          if [ -z "$last" ]; then letter=a; else rest=${letters#*"$last"}; letter=${rest:0:1}; fi
+          if [ -z "$letter" ]; then echo "::error::chatgpt-$day-z already exists: no letter is left for today."; exit 1; fi
+
+          tag="chatgpt-$day-$letter"
+          gh release create "$tag" "$zip" \
+            --target "$(git rev-parse HEAD)" \
+            --title "ChatGPT plugin $day-$letter" \
+            --notes "Package for the ChatGPT plugin directory, plugin version $version. Upload the attached ZIP at https://platform.openai.com/plugins." \
+            --generate-notes

@@ -84,6 +84,21 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 2. **Plugins → +**，選 **Public endpoint**，URL 填 `https://api.agentlooker.ai/mcp`
 3. 登入
 
+## ChatGPT 外掛目錄套件
+
+上面從 marketplace 安裝的方式需要開發人員模式。要讓外掛上架 ChatGPT 外掛目錄，則要到 [platform.openai.com/plugins](https://platform.openai.com/plugins) 上傳一個 ZIP。在 repo 根目錄執行 `node scripts/package-chatgpt.mjs` 會把它產生到 `dist/`；[sync workflow](../../.github/workflows/sync.yml) 也會替每個分支保留一份，artifact 名稱是 `chatgpt-plugin-<分支>`。`production` 的那一份還會發成 GitHub release，tag 是 `chatgpt-<YYYYMMDD>-<字母>`。
+
+ZIP 的內容就是這個目錄，只有兩處不同，都是[送審規則](https://developers.openai.com/zh-Hant/plugins/deploy/submission)的要求：
+
+| | 這個目錄 | ZIP |
+|---|---|---|
+| Hook | `hooks/`、`context/`，以及 manifest 裡的 `hooks` | 不放。含生命週期 hook 的 ZIP 會被退回，所以從外掛目錄安裝的外掛只靠 skill 與工具說明提供保護，和一般 Chat 相同 |
+| MCP 登入 | 由主程式向伺服器查出 | 寫在 `mcp.json`：OAuth 加動態用戶端註冊，端點由 MCP URL 推得 |
+
+README 也不放進去。腳本會依文件載明的限制檢查套件（名稱、文字長度、圖示、skill 的 frontmatter、只能有一個 MCP 伺服器），不符合就失敗；目前還不能送審的項目則以警告列出。
+
+只有在 `production` 打包的套件可以送審。送審的其餘步驟在後台完成，不在 ZIP 裡：MCP 主機的網域驗證、工具掃描、審查用測試帳號、五個正向與三個負向測試案例、示範影片。每次重新上傳都要調高 `plugin.json` 的 `version`。
+
 ## 環境
 
 > Staging 與 Develop 環境僅開放 Gogolook 與 Agent Looker 合作夥伴存取，若你是普通用戶，請使用 production 環境即可。
@@ -107,6 +122,7 @@ URL 不要手改。每次 push，[sync workflow](../../.github/workflows/sync.ym
 ```
 .agents/plugins/marketplace.json
 .github/workflows/sync.yml
+scripts/package-chatgpt.mjs  # 打包 ChatGPT 外掛目錄用的 ZIP
 plugins/agent-plugins/
   plugin.json          # portable manifest，OpenAI 設定在 extensions.com.openai
   mcp.json             # streamable-http server

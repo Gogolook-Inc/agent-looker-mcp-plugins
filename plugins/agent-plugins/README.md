@@ -94,6 +94,21 @@ The browser has no filesystem, so only the MCP connector applies:
 2. **Plugins → +**, choose **Public endpoint**, URL `https://api.agentlooker.ai/mcp`
 3. Sign in
 
+## ChatGPT plugin directory package
+
+Installing from the marketplace, as above, needs Developer mode. Listing the plugin in the ChatGPT plugin directory takes a ZIP uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins). `node scripts/package-chatgpt.mjs`, run at the repo root, builds it into `dist/`, and the [sync workflow](../../.github/workflows/sync.yml) keeps one per branch as the artifact `chatgpt-plugin-<branch>`. The one from `production` is also published as a GitHub release tagged `chatgpt-<YYYYMMDD>-<letter>`.
+
+The ZIP is this directory with two differences, both required by the [submission rules](https://developers.openai.com/plugins/deploy/submission):
+
+| | This directory | The ZIP |
+|---|---|---|
+| Hooks | `hooks/`, `context/` and the manifest's `hooks` entry | Left out. A ZIP with lifecycle hooks is rejected, so a plugin installed from the directory is protected by the skills and the tool descriptions alone, as in plain Chat |
+| MCP sign-in | Found by the host from the server | Declared in `mcp.json`: OAuth with dynamic client registration, the endpoints taken from the MCP URL |
+
+The READMEs are left out as well. The script checks the package against the documented limits (name, text lengths, icons, skill frontmatter, one MCP server) and fails on a breach; what cannot be submitted yet is printed as a warning.
+
+Only a package built on `production` can be submitted. The rest of the submission happens in the dashboard and is not part of the ZIP: domain verification of the MCP host, the tool scan, a reviewer test account, five positive and three negative test cases, and a demo recording. Every new upload needs a higher `version` in `plugin.json`.
+
 ## Environments
 
 > The staging and develop environments are open only to Gogolook and Agent Looker partners. If you are a regular user, just use the production environment.
@@ -117,6 +132,7 @@ This directory is `plugins/agent-plugins/` of [agent-looker-mcp-plugins](../../R
 ```
 .agents/plugins/marketplace.json
 .github/workflows/sync.yml
+scripts/package-chatgpt.mjs  # builds the ZIP for the ChatGPT plugin directory
 plugins/agent-plugins/
   plugin.json          # portable manifest, OpenAI settings in extensions.com.openai
   mcp.json             # streamable-http server
