@@ -86,7 +86,7 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 ## ChatGPT 外掛目錄套件
 
-上面從 marketplace 安裝的方式需要開發人員模式。要讓外掛上架 ChatGPT 外掛目錄，則要到 [platform.openai.com/plugins](https://platform.openai.com/plugins) 上傳一個 ZIP。在 repo 根目錄執行 `node scripts/package-chatgpt.mjs` 會把它產生到 `dist/`；[sync workflow](../../.github/workflows/sync.yml) 也會替每個分支保留一份，artifact 名稱是 `chatgpt-plugin-<分支>`。`production` 的那一份還會發成 GitHub release，tag 是 `chatgpt-<YYYYMMDD>-<字母>`。
+上面從 marketplace 安裝的方式需要開發人員模式。要讓外掛上架 ChatGPT 外掛目錄，則要到 [platform.openai.com/plugins](https://platform.openai.com/plugins) 上傳一個 ZIP。在 repo 根目錄執行 `node scripts/package-chatgpt.mjs` 會把它產生到 `dist/`；[sync workflow](../../.github/workflows/sync.yml) 也會替每個分支保留一份，artifact 名稱就是檔名 `agent-looker-chatgpt-<version>-<environment>.zip`。`production` 的那一份還會發成 GitHub release，tag 是 `chatgpt-<YYYYMMDD>-<字母>`。
 
 ZIP 的內容就是這個目錄，只有兩處不同，都是[送審規則](https://developers.openai.com/zh-Hant/plugins/deploy/submission)的要求：
 

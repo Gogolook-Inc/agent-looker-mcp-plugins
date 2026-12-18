@@ -77,10 +77,13 @@ jobs:
       - name: Package the ChatGPT plugin
         run: node scripts/package-chatgpt.mjs
 
-      - uses: actions/upload-artifact@v4
+      # archive: false uploads the ZIP as it is. By default an artifact is wrapped in a ZIP of its
+      # own, and that wrapper, a ZIP holding a ZIP, is not a plugin archive: ChatGPT refuses it.
+      # The artifact is then named after the file, agent-looker-chatgpt-<version>-<environment>.zip.
+      - uses: actions/upload-artifact@v7
         with:
-          name: chatgpt-plugin-${{ github.event_name == 'push' && github.ref_name || 'pull-request' }}
           path: dist/*.zip
+          archive: false
           if-no-files-found: error
 
       # The tag is created here, not by hand, so that it points at the commit the ZIP was built

@@ -128,7 +128,7 @@ python3 -m unittest discover -s plugins/hermes/tests
 
 `scripts/package-chatgpt.mjs` builds the ZIP that is uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins) to list the plugin in the ChatGPT plugin directory. It holds the skills and the MCP server of `plugins/agent-plugins/`; how it differs from that directory is described in the [plugin's README](plugins/agent-plugins/README.md#chatgpt-plugin-directory-package).
 
-The [sync workflow](.github/workflows/sync.yml) builds it on every run and keeps it as the artifact `chatgpt-plugin-<branch>`. A push to `production` also publishes it as a GitHub release, and that is the one to submit: the directory requires the production MCP server.
+The [sync workflow](.github/workflows/sync.yml) builds it on every run and keeps it as a workflow artifact named after the file, `agent-looker-chatgpt-<version>-<environment>.zip`. The download is the ZIP itself, ready to upload. A push to `production` also publishes it as a GitHub release, and that is the one to submit: the directory requires the production MCP server.
 
 Releases are tagged `chatgpt-<YYYYMMDD>-<letter>`: the day in Taipei time, then `a` for the first release of that day, `b` for the second, up to `z`. The workflow creates the tag; do not push one by hand. A push that leaves the ZIP unchanged, such as a change to another plugin, publishes nothing.
 

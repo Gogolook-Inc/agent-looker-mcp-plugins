@@ -96,7 +96,7 @@ The browser has no filesystem, so only the MCP connector applies:
 
 ## ChatGPT plugin directory package
 
-Installing from the marketplace, as above, needs Developer mode. Listing the plugin in the ChatGPT plugin directory takes a ZIP uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins). `node scripts/package-chatgpt.mjs`, run at the repo root, builds it into `dist/`, and the [sync workflow](../../.github/workflows/sync.yml) keeps one per branch as the artifact `chatgpt-plugin-<branch>`. The one from `production` is also published as a GitHub release tagged `chatgpt-<YYYYMMDD>-<letter>`.
+Installing from the marketplace, as above, needs Developer mode. Listing the plugin in the ChatGPT plugin directory takes a ZIP uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins). `node scripts/package-chatgpt.mjs`, run at the repo root, builds it into `dist/`, and the [sync workflow](../../.github/workflows/sync.yml) keeps one per branch as a workflow artifact named after the file, `agent-looker-chatgpt-<version>-<environment>.zip`. The one from `production` is also published as a GitHub release tagged `chatgpt-<YYYYMMDD>-<letter>`.
 
 The ZIP is this directory with two differences, both required by the [submission rules](https://developers.openai.com/plugins/deploy/submission):
 
