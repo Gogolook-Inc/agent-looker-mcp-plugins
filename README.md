@@ -79,7 +79,8 @@ shared/                           # single source for everything the platforms h
   rules/agent-plugins.md          #   the same rules worded for Agent Plugins hosts
 plugins/<platform>/               # what a platform installs: its own code plus generated copies
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
-.github/workflows/sync.yml        # checks pull requests, auto-syncs on push
+scripts/package-chatgpt.mjs       # plugins/agent-plugins/ -> dist/*.zip for the ChatGPT plugin directory
+.github/workflows/sync.yml        # checks pull requests, auto-syncs on push, builds the ChatGPT ZIP
 ```
 
 Each platform installs only its own `plugins/<platform>/` directory, so a plugin cannot read `shared/` at runtime. The shared files are therefore copied into each plugin and committed.
@@ -116,9 +117,22 @@ node scripts/sync.mjs --check         # is everything in step with shared/ and .
 node scripts/sync.mjs --check --any-env   # what CI runs on pull requests: the same, ignoring the environment
 node scripts/sync.mjs --env staging   # switch the working tree to another environment
 
+node scripts/package-chatgpt.mjs      # build dist/agent-looker-chatgpt-<version>-<environment>.zip
+node scripts/package-chatgpt.mjs --check  # run the ChatGPT package checks without writing the ZIP
+
 npm test --prefix plugins/claude-code
 python3 -m unittest discover -s plugins/hermes/tests
 ```
+
+### ChatGPT plugin directory package
+
+`scripts/package-chatgpt.mjs` builds the ZIP that is uploaded at [platform.openai.com/plugins](https://platform.openai.com/plugins) to list the plugin in the ChatGPT plugin directory. It holds the skills and the MCP server of `plugins/agent-plugins/`; how it differs from that directory is described in the [plugin's README](plugins/agent-plugins/README.md#chatgpt-plugin-directory-package).
+
+The [sync workflow](.github/workflows/sync.yml) builds it on every run and keeps it as the artifact `chatgpt-plugin-<branch>`. A push to `production` also publishes it as a GitHub release, and that is the one to submit: the directory requires the production MCP server.
+
+Releases are tagged `chatgpt-<YYYYMMDD>-<letter>`: the day in Taipei time, then `a` for the first release of that day, `b` for the second, up to `z`. The workflow creates the tag; do not push one by hand. A push that leaves the ZIP unchanged, such as a change to another plugin, publishes nothing.
+
+The tag is not the plugin's version. Raise `version` in `plugins/agent-plugins/plugin.json` before each new upload, because the directory rejects an upload with an unchanged version; the workflow warns when a release changes the package but not the version.
 
 Work on a branch cut from `develop` and leave `ENVIRONMENT` as `develop`; CI sets it on the other two branches.
 
