@@ -81,7 +81,9 @@ const PLATFORMS = {
   // plugin cannot carry any, so the skills are all the guidance it ships.
   chatgpt: {
     dir: "plugins/chatgpt",
-    pin: ["mcp.json", "skills/{skill}/agents/openai.yaml"],
+    // Skills written here and not in shared/: no other platform has a setup step to run them in.
+    ownSkills: ["setup"],
+    pin: ["mcp.json", "skills/{skill}/agents/openai.yaml", "skills/setup/agents/openai.yaml"],
   },
   hermes: {
     dir: "plugins/hermes",
@@ -165,8 +167,13 @@ function main() {
       const source = platform.skillVariant && exists(variant) ? variant : `shared/skills/${skill}/SKILL.md`;
       wanted.set(at(`skills/${skill}/SKILL.md`), renderSkill(source, id));
     }
-    for (const stray of subdirs(at("skills")).filter((name) => !skills.includes(name))) {
-      problems.push(`${at(`skills/${stray}`)} has no source in shared/skills — add one or delete the directory`);
+    const own = platform.ownSkills ?? [];
+    for (const name of own) {
+      if (skills.includes(name)) problems.push(`${at(`skills/${name}`)} is listed in ownSkills but shared/skills has a skill of that name`);
+      else if (!exists(at(`skills/${name}/SKILL.md`))) problems.push(`${at(`skills/${name}/SKILL.md`)} is listed in ownSkills but does not exist`);
+    }
+    for (const stray of subdirs(at("skills")).filter((name) => !skills.includes(name) && !own.includes(name))) {
+      problems.push(`${at(`skills/${stray}`)} has no source in shared/skills — add one, list it in ownSkills, or delete the directory`);
     }
 
     for (const [rel, content] of Object.entries(platform.generate?.({ rules }) ?? {})) wanted.set(at(rel), content);

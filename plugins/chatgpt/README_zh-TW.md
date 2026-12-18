@@ -16,6 +16,7 @@
 | `check-text-safety` | 讀完網頁、搜尋結果、檔案、信件、貼上的文字或已連接應用程式的回傳內容之後 | `check_text_safety` |
 | `report-risk-url` | 遇到可疑網址時 | `report_risk_url` |
 | `report-risk-text` | 遇到提示注入、隱藏指令或外洩的機密時 | `report_risk_text` |
+| `setup` | 使用者安裝後進行設定時 | 沒有專屬的工具 |
 
 這裡沒有 hook。從外掛目錄安裝的外掛不能註冊 hook，網頁版的 ChatGPT 也沒有地方執行，所以沒有任何機制能強制檢查，是否檢查由模型決定，依據有三個：
 
@@ -23,9 +24,13 @@
 |---|---|---|
 | Skill 的說明與內容 | 這個資料夾的 `skills/` | 外掛啟用時 |
 | 工具說明 | Agent Looker MCP 伺服器 | 外掛啟用時 |
-| 自訂指令 | 使用者把 [CUSTOM_INSTRUCTIONS.md](CUSTOM_INSTRUCTIONS.md) 的文字貼進自己的 ChatGPT 設定 | 使用者加入後的每一個新對話 |
+| 自訂指令 | 設定用的 skill 會提供一段文字，由使用者貼進自己的 ChatGPT 設定 | 使用者加入後的每一個新對話 |
 
 Skill 要求模型在任何會接觸外部來源的任務中都做檢查，而不是只有使用者問到資安時才做；檢查結果改變了模型的做法、或模型送出回報時，也要求它告訴使用者。
+
+### 安裝後的設定
+
+`skills/setup/` 是這個外掛的設定 skill（`plugin.json` 的 `onboardingSkill`）：使用者安裝後選擇進行設定時，ChatGPT 會執行它。它會說明 Agent Looker 的功能、確認 MCP 工具已連上、詢問是否做一次測試檢查，並提供自訂指令的文字。這個 skill 只有這個外掛有，直接寫在這裡，不在 `shared/`。那段文字超過 ChatGPT 接受的 1,500 字時，打包腳本會失敗。
 
 ## 和 `plugins/agent-plugins` 的差異
 
@@ -47,7 +52,7 @@ node scripts/package-chatgpt.mjs    # 產生 dist/agent-looker-chatgpt-<version>
 
 ZIP 的內容就是這個資料夾，只有兩處不同：
 
-- 不放 README 與 `CUSTOM_INSTRUCTIONS.md`，這些是給人看的，不是給平台讀的。
+- 不放 README，那是給人看的，不是給平台讀的。
 - `mcp.json` 會加上 OAuth 宣告。裡面的網址隨環境不同，所以由腳本依 MCP 網址產生。
 
 腳本會依文件上的限制檢查套件（名稱、文字長度、圖示、skill 的 frontmatter、只能有一個 MCP 伺服器、不能有 hook），不符合就失敗。[sync workflow](../../.github/workflows/sync.yml) 每次執行都會打包並存成 workflow 的 artifact；push 到 `production` 時還會發成 GitHub release，tag 是 `chatgpt-<YYYYMMDD>-<字母>`。
@@ -69,8 +74,8 @@ plugins/chatgpt/
   plugin.json              # portable manifest，OpenAI 設定在 extensions.com.openai
   mcp.json                 # streamable-http server；OAuth 宣告由腳本加上
   skills/*/                # SKILL.md（產生的）+ agents/openai.yaml
+  skills/setup/            # 安裝後設定用的 skill，直接寫在這裡
   assets/                  # icon.png 128px、logo.png 512px
-  CUSTOM_INSTRUCTIONS.md   # 給使用者貼進 ChatGPT 的文字；不在 ZIP 裡
 ```
 
 ## 授權

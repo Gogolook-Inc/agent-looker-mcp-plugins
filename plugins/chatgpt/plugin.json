@@ -24,6 +24,7 @@
   ],
   "extensions": {
     "com.openai": {
+      "onboardingSkill": "./skills/setup/SKILL.md",
       "interface": {
         "displayName": "Agent Looker",
         "shortDescription": "Block unsafe URLs and text",

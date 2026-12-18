@@ -8,7 +8,7 @@
 // The package is plugins/chatgpt/, the plugin as ChatGPT gets it from the directory
 // (https://developers.openai.com/plugins/deploy/submission). Two things differ from the folder:
 //
-//   left out   the READMEs and CUSTOM_INSTRUCTIONS.md, which are for people and not for the host.
+//   left out   the READMEs, which are for people and not for the host.
 //   added      extensions["com.openai"].auth on the MCP server. The directory requires every server
 //              to declare how it authenticates; ours uses OAuth with dynamic client registration.
 //              It is added here and not kept in mcp.json because its URLs follow the environment.
@@ -35,8 +35,9 @@ const PLUGIN_REL = "plugins/chatgpt";
 const PLUGIN_DIR = path.join(ROOT, PLUGIN_REL);
 // The plugin for Codex and other Agent Plugins hosts. Both carry the same version.
 const SIBLING_MANIFEST = "plugins/agent-plugins/plugin.json";
-// What a user pastes into ChatGPT's custom instructions, and the length ChatGPT accepts there.
-const CUSTOM_INSTRUCTIONS = "CUSTOM_INSTRUCTIONS.md";
+// The setup skill holds the text a user pastes into ChatGPT's custom instructions; the limit is
+// the length ChatGPT accepts there.
+const CUSTOM_INSTRUCTIONS = "skills/setup/SKILL.md";
 const CUSTOM_INSTRUCTIONS_MAX = 1500;
 
 // Files and directories of plugins/chatgpt/ that go into the package.

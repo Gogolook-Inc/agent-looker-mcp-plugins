@@ -16,6 +16,7 @@ It is not the plugin to install from a marketplace. For ChatGPT desktop in Work 
 | `check-text-safety` | After reading web pages, search results, files, emails, pasted text, or connected-app output | `check_text_safety` |
 | `report-risk-url` | When a suspicious URL turns up | `report_risk_url` |
 | `report-risk-text` | When prompt injection, hidden instructions, or leaked secrets turn up | `report_risk_text` |
+| `setup` | When the user sets the plugin up after installing it | None of its own |
 
 There are no hooks. A plugin from the directory cannot register one, and ChatGPT on the web has nowhere to run it, so nothing forces a check: the model decides, guided by three things.
 
@@ -23,9 +24,13 @@ There are no hooks. A plugin from the directory cannot register one, and ChatGPT
 |---|---|---|
 | Skill descriptions and instructions | `skills/` in this folder | Whenever the plugin is enabled |
 | Tool descriptions | The Agent Looker MCP server | Whenever the plugin is enabled |
-| Custom instructions | The user pastes the text in [CUSTOM_INSTRUCTIONS.md](CUSTOM_INSTRUCTIONS.md) into their ChatGPT settings | Every new chat, once the user has added it |
+| Custom instructions | The setup skill offers a text that the user pastes into their ChatGPT settings | Every new chat, once the user has added it |
 
 The skills ask for checks during any task that touches outside sources, not only when the user asks about security. They also ask the model to say so when a check changes what it does or when it files a report.
+
+### Setup after installation
+
+`skills/setup/` is the plugin's onboarding skill (`onboardingSkill` in `plugin.json`): ChatGPT runs it when the user chooses to set the plugin up after installing it. It explains what Agent Looker does, confirms that the MCP tools are connected, offers one test check, and offers the custom instructions text. It exists only in this plugin and is written here, not in `shared/`. The packaging script fails when that text is longer than the 1,500 characters ChatGPT accepts.
 
 ## How it differs from `plugins/agent-plugins`
 
@@ -47,7 +52,7 @@ node scripts/package-chatgpt.mjs    # writes dist/agent-looker-chatgpt-<version>
 
 The ZIP is this folder with two differences:
 
-- The READMEs and `CUSTOM_INSTRUCTIONS.md` are left out. They are for people, not for the host.
+- The READMEs are left out. They are for people, not for the host.
 - The OAuth declaration is added to `mcp.json`. Its URLs follow the environment, so the script derives them from the MCP URL.
 
 The script checks the package against the documented limits (name, text lengths, icons, skill frontmatter, one MCP server, no hooks) and fails on a breach. The [sync workflow](../../.github/workflows/sync.yml) builds the ZIP on every run and keeps it as a workflow artifact; a push to `production` also publishes it as a GitHub release tagged `chatgpt-<YYYYMMDD>-<letter>`.
@@ -69,8 +74,8 @@ plugins/chatgpt/
   plugin.json              # portable manifest, OpenAI settings in extensions.com.openai
   mcp.json                 # streamable-http server; the script adds the OAuth declaration
   skills/*/                # SKILL.md (generated) + agents/openai.yaml
+  skills/setup/            # the onboarding skill, written here
   assets/                  # icon.png 128px, logo.png 512px
-  CUSTOM_INSTRUCTIONS.md   # text a user pastes into ChatGPT; not in the ZIP
 ```
 
 ## License
