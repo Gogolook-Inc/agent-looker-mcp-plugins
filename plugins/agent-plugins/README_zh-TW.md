@@ -1,6 +1,6 @@
 # Agent Looker for Agent Plugins
 
-採用 [Agent Plugins](https://agent-plugins.org/) 格式的 plugin，透過 [Agent Looker](https://agentlooker.ai/) MCP server 防護 AI agent 不受不安全的 URL、惡意內容與 prompt injection 影響。格式是 vendor-neutral 的，本文先以 ChatGPT 為例。
+採用 [Agent Plugins](https://agent-plugins.org/) 格式的 plugin，透過 [Agent Looker](https://agentlooker.ai/) MCP server 防護 AI agent 不受不安全的 URL、惡意內容與 prompt injection 影響。格式是 vendor-neutral 的，本文先以 ChatGPT Desktop Codex（ChatGPT 桌面程式的 Work 或 Codex 模式）為例。ChatGPT Web 請看 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)。
 
 ## 功能
 
@@ -22,6 +22,20 @@
 
 一般 Chat 只靠 skills 與 tool description，skills 的寫法假設 hooks 不會觸發。
 
+### 點數
+
+檢查會消耗點數。`check_url_safety` 與 `check_text_safety` 會扣點；`report_risk_url` 與 `report_risk_text` 免費。一小時內重複檢查同一個 URL 不會再扣點，失敗的檢查也不扣點。每種檢查目前扣幾點，請看 dashboard 的 **Settings > Tools**。
+
+這個 plugin 沒有會自己呼叫 Agent Looker 的 hook。安全規則要求 agent 在開啟 URL 之前先檢查、讀完外部內容之後掃描，所以一般使用時，agent 讀的大多數頁面都會消耗點數，不需要你逐次要求。
+
+- **個人帳號**：你使用的是 Free 方案，每一期有固定的點數額度。週期從註冊那天起算，之後每個月的同一天重置，不是每月 1 日。額度用完後檢查會停到重置日，之後自己恢復；目前沒有地方可以購買。
+- **組織**：檢查扣的是組織的點數，Owner 或 Admin 也可能替每位成員設定每月上限。
+- **到哪裡看**：dashboard 的 **Settings > Usage** 會顯示已用、剩餘與重置時間。
+- **快用完時**：每次檢查都會回報額度（個人方案的每期額度，或組織給你的每月上限）還剩多少。剩下一成以下時，規則會要求 agent 在每個 session 告訴你一次：還剩多少點、何時重置、到哪裡看用量。不會擋下任何動作，檢查照常進行。組織共用的點數沒有額度可以比較，所以不會有這個提醒。
+- **呼叫上限**：每個帳號每分鐘與每小時能呼叫的次數有上限。agent 連續或同時讀很多頁面時，超過上限的那幾次檢查會被跳過，大約一分鐘內恢復。
+
+點數用完或超過上限時會發生什麼，見[檢查無法執行時](#檢查無法執行時)。
+
 ### Tool 被關閉時
 
 組織的 Owner／Admin（或使用個人帳號的你）可以在 dashboard 的 **Settings > Tools** 關閉個別 tool，組織的合約也可能不包含某些 tool。被關閉的 tool 不會執行、不扣點，回傳的是 `TOOL_DISABLED`，不是判定結果。
@@ -36,7 +50,7 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 | Agent Looker 的回覆 | 意思 | 模型會怎麼做 |
 |---|---|---|
-| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或方案的額度已用完 | 只告訴你一次，把 Agent Looker 的訊息（該找誰，或去哪裡購買點數）連同用量頁面轉告你，並在你說點數已補上之前不再呼叫那個 tool |
+| `QUOTA_EXCEEDED` | 點數用完了：錢包沒有餘額、餘額不夠付這一次、你的每月上限已用完，或個人方案本期的額度已用完 | 只告訴你一次，把 Agent Looker 的訊息（該找誰、去哪裡購買點數，或個人方案的重置日）連同用量頁面轉告你，並在你說點數已補上、或重置日過了之前不再呼叫那個 tool。個人方案沒有地方可以購買：檢查會停到重置日，之後自己恢復 |
 | `RATE_LIMITED` | 短時間內送出太多請求 | 只告訴你一次，並等回覆中指定的秒數過了才再呼叫那個 tool |
 | `check_text_safety` 回 `NOT CHECKED (UNKNOWN)` | 掃描失敗或逾時 | 把內容當成未經驗證，可稍後重試一次。不會把內容說成不安全 |
 | `Error: … (ref: err_…)`，或 `Error: Agent Looker billing is temporarily unavailable …` | 內部錯誤或逾時，或是當下無法扣點 | 稍後重試一次，仍失敗就告訴你，並附上 `ref`（客服用來找到那一次錯誤） |
@@ -52,7 +66,7 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 ## 安裝
 
-### ChatGPT desktop（Work）
+### ChatGPT Desktop Codex
 
 1. **Plugins → Add plugin marketplace**
 2. **Source**：`Gogolook-Inc/agent-looker-mcp-plugins`
@@ -62,13 +76,17 @@ Agent Looker 也可能沒有執行檢查就回覆。這些回覆都不是判定�
 
 要分享給組織內其他人：**Plugins → Personal →** plugin 選單 **→ Publish**。
 
-### ChatGPT web
+### ChatGPT Web
 
-瀏覽器沒有檔案系統，只能接 MCP connector：
+不是這個外掛。ChatGPT Web 用的是從 ChatGPT 外掛目錄安裝的 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)。在它上架之前，只能接 MCP 伺服器：
 
 1. **Settings → Security and login → Developer mode**
 2. **Plugins → +**，選 **Public endpoint**，URL 填 `https://api.agentlooker.ai/mcp`
 3. 登入
+
+## ChatGPT Web 套件
+
+ChatGPT Web 用的、上架到 ChatGPT 外掛目錄的是另一個外掛 [`plugins/chatgpt`](../chatgpt/README_zh-TW.md)：同樣的 skill 與 MCP 伺服器，但沒有 hook，因為外掛目錄不接受。它和這個外掛的版本號相同，調高 `version` 時兩邊的 `plugin.json` 要一起改。
 
 ## 環境
 

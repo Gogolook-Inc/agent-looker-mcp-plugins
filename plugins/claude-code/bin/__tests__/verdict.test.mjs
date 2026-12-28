@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   parseVerdict, parseNotRun, parseAccountState, blockReason, unknownContext, warningContext, notRunContext,
   NOT_RUN_CODES, DEEP_SCAN_SECONDS,
+  parseCredits, lowCreditsContext,
 } from "../../lib/verdict.mjs";
 
 const mcp = (...texts) => ({ result: { content: texts.map((text) => ({ type: "text", text })) } });
@@ -115,7 +116,17 @@ const RATE = {
   code: "rate_limited", scope: "organization", limit: { perMinute: 600, perHour: 20000 }, retryAfterSeconds: 37,
   dashboardUrl: USAGE_URL, message: "Acme Inc. has sent too many requests. Retry after 37 seconds.",
 };
-const plain = { reason: null, retryAfterSeconds: null, detailsUrl: null };
+// A personal account (the Free plan): the allowance resets by itself, and there is nothing to buy and nobody to ask.
+const PERSONAL_QUOTA = {
+  code: "quota_exceeded", reason: "plan_exhausted", required: 3, available: 0, scope: "personal", role: null,
+  organizationName: null, resetsAt: "2027-01-11T16:00:00.000Z", purchaseUrl: null, contacts: [],
+  dashboardUrl: USAGE_URL, message: "You've used all your credits for this period. Resets 2027-01-12.",
+};
+const PERSONAL_RATE = {
+  code: "rate_limited", scope: "personal", limit: { perMinute: 20, perHour: 300 }, retryAfterSeconds: 49,
+  dashboardUrl: USAGE_URL, message: "You have sent too many requests. Retry after 49 seconds.",
+};
+const plain = { reason: null, retryAfterSeconds: null, resetsAt: null, detailsUrl: null };
 
 test("tool_disabled is recognised by its code, and is not a verdict", () => {
   const result = mcp(DISABLED_TEXT, json(DISABLED));
@@ -152,6 +163,18 @@ test("quota_exceeded is recognised by its code: the message and the usage page a
   assert.equal(parseVerdict(result), null);
   // `reason` belongs to tool_disabled; the quota reasons are left to the backend message.
   assert.equal(parseNotRun(mcp(json({ ...QUOTA, reason: "member_limit_reached" }))).reason, null);
+});
+
+test("quota_exceeded on a personal plan: the reset time is kept, as UTC; anything that is not a time is dropped", () => {
+  assert.deepEqual(parseNotRun(mcp("QUOTA_EXCEEDED: …", json(PERSONAL_QUOTA))), {
+    ...plain, code: "quota_exceeded", tool: null, message: PERSONAL_QUOTA.message, resetsAt: "2027-01-11T16:00:00.000Z", detailsUrl: USAGE_URL,
+  });
+  assert.equal(parseNotRun(mcp(json({ ...PERSONAL_QUOTA, resetsAt: "2027-01-12T00:00:00+08:00" }))).resetsAt, "2027-01-11T16:00:00.000Z");
+  for (const junk of [null, "", "soon", 1799999999, {}]) {
+    assert.equal(parseNotRun(mcp(json({ ...PERSONAL_QUOTA, resetsAt: junk }))).resetsAt, null);
+  }
+  // Only quota_exceeded resets; a time sent with another code is ignored.
+  assert.equal(parseNotRun(mcp(json({ ...PERSONAL_RATE, resetsAt: PERSONAL_QUOTA.resetsAt }))).resetsAt, null);
 });
 
 test("rate_limited is recognised by its code, with the wait in whole seconds", () => {
@@ -247,6 +270,25 @@ test("notRunContext, quota_exceeded: not a verdict, no retry until credits are b
   assert.doesNotMatch(text, /turned off|a setting|flagged as unsafe|blocked by safety check|MUST NOT/);
 });
 
+test("notRunContext, quota_exceeded on a personal plan: the tool may be called again once the limit has reset, and nothing is said about buying", () => {
+  const text = notRunContext("check_url_safety", parseNotRun(mcp(json(PERSONAL_QUOTA))));
+  assert.match(text, /^Agent Looker: check_url_safety did not run because the credits for it are used up \(QUOTA_EXCEEDED\)/);
+  assert.match(text, /Do not call check_url_safety again in this session until the user says credits are available again, or until the limit has reset at 2027-01-11T16:00:00\.000Z, and do not look for another way to run the check\./);
+  assert.ok(text.includes(`The usage page is ${USAGE_URL} (pass it on with the message). `));
+  assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${PERSONAL_QUOTA.message}`));
+  assert.doesNotMatch(text, /buy|pricing|admin|flagged as unsafe|MUST NOT/i);
+  // Without a reset time the sentence is the one an organization gets.
+  const none = notRunContext("check_url_safety", parseNotRun(mcp(json({ ...PERSONAL_QUOTA, resetsAt: null }))));
+  assert.match(none, /until the user says credits are available again, and do not look/);
+});
+
+test("notRunContext, rate_limited on a personal account: the same note, with the account's own message", () => {
+  const text = notRunContext("check_text_safety", parseNotRun(mcp(json(PERSONAL_RATE))));
+  assert.match(text, /Do not call check_text_safety again for about 49 seconds/);
+  assert.ok(text.endsWith(`Tell the user once, unless you already have in this session: ${PERSONAL_RATE.message}`));
+  assert.doesNotMatch(text, /limit has reset/);
+});
+
 test("notRunContext, rate_limited: says how long to wait before calling the tool again", () => {
   const text = notRunContext("check_text_safety", parseNotRun(mcp(json(RATE))));
   assert.match(text, /^Agent Looker: check_text_safety did not run because too many requests were sent \(RATE_LIMITED\), so content from WebFetch and WebSearch is not being scanned\./);
@@ -271,4 +313,48 @@ test("notRunContext, account refused: names the state and passes on what the use
   assert.match(text, /Do not call check_url_safety again in this session until the user says the account works again/);
   assert.ok(text.endsWith("The Agent Looker organization is suspended. Contact Agent Looker; the checks resume once it is active again."));
   assert.doesNotMatch(text, /flagged as unsafe|blocked by safety check|MUST NOT/);
+});
+
+// ── The allowance in a result that ran (NEO-653) ─────────────────────────────
+
+const ran = (billing) => ({ result: { content: [
+  { type: "text", text: "SAFE" },
+  { type: "text", text: JSON.stringify({ url: "u", isSafe: true, billing }) },
+] } });
+const billing = (over = {}) => ({
+  creditsCharged: 3, cached: false, analysis: "quick", scope: "personal",
+  remaining: 150, monthlyLimit: 200, usedThisMonth: 50, resetsAt: "2027-01-12T00:00:00+08:00", ...over,
+});
+
+test("parseCredits: a personal account's allowance; low at a tenth or less, not at 0", () => {
+  assert.deepEqual(parseCredits(ran(billing())), { remaining: 150, limit: 200, resetsAt: "2027-01-11T16:00:00.000Z", low: false });
+  assert.equal(parseCredits(ran(billing({ remaining: 21, usedThisMonth: 179 }))).low, false);
+  assert.equal(parseCredits(ran(billing({ remaining: 20, usedThisMonth: 180 }))).low, true);
+  assert.equal(parseCredits(ran(billing({ remaining: 1, usedThisMonth: 199 }))).low, true);
+  assert.equal(parseCredits(ran(billing({ remaining: 0, usedThisMonth: 200 }))).low, false);
+});
+
+test("parseCredits: a member with a monthly limit sends no `remaining`; it is the limit less what is used", () => {
+  const member = billing({ scope: "organization", remaining: null, monthlyLimit: 1000, usedThisMonth: 950 });
+  assert.deepEqual(parseCredits(ran(member)), { remaining: 50, limit: 1000, resetsAt: "2027-01-11T16:00:00.000Z", low: true });
+  assert.equal(parseCredits(ran({ ...member, usedThisMonth: 1200 })).remaining, 0);
+});
+
+test("parseCredits: no allowance to compare with → null (a wallet, a shared wallet, numbers off, no billing block)", () => {
+  assert.equal(parseCredits(ran(billing({ scope: "organization", remaining: 5, monthlyLimit: null, usedThisMonth: null, resetsAt: null }))), null);
+  assert.equal(parseCredits(ran(billing({ remaining: null, monthlyLimit: null, usedThisMonth: null, resetsAt: null }))), null);
+  assert.equal(parseCredits(ran(billing({ monthlyLimit: 0, usedThisMonth: 0, remaining: 0 }))), null);
+  assert.equal(parseCredits(ran(billing({ monthlyLimit: "200" }))), null);
+  assert.equal(parseCredits(ran(undefined)), null);
+  assert.equal(parseCredits({ result: { content: [{ type: "text", text: "not json" }] } }), null);
+});
+
+test("lowCreditsContext: what is left, the reset time, the usage page; a notice, not a verdict", () => {
+  const text = lowCreditsContext({ remaining: 17, limit: 200, resetsAt: "2027-01-11T16:00:00.000Z", low: true }, "https://app.example/dashboard/settings/usage");
+  assert.match(text, /^Agent Looker: this account is running low on credits for the checks: 17 of 200 left for this period, and the allowance resets at 2027-01-11T16:00:00\.000Z\./);
+  assert.match(text, /the check ran and its result stands, and nothing was blocked/);
+  assert.match(text, /Tell the user once in this session, unless you already have/);
+  assert.ok(text.includes("https://app.example/dashboard/settings/usage"));
+  assert.doesNotMatch(text, /flagged as unsafe|blocked by safety check|MUST NOT|buy/i);
+  assert.doesNotMatch(lowCreditsContext({ remaining: 17, limit: 200, resetsAt: null, low: true }, "u"), /resets at/);
 });

@@ -24,6 +24,7 @@ import { CLIENT_NAME, CLIENT_VERSION } from "../lib/client-info.mjs";
 import { MCP_URL, MCP_TOKEN } from "../lib/config.mjs";
 import { NOT_RUN_CODES, parseNotRun, parseAccountState, notRunContext } from "../lib/verdict.mjs";
 import { firstNotice, clearNotices } from "../lib/session-notice.mjs";
+import { lowCreditsNotice } from "../lib/low-credits.mjs";
 
 // ── HTTP helper ──────────────────────────────────────────────────────────────
 
@@ -205,8 +206,9 @@ async function main() {
 
   // ── Content safety check ─────────────────────────────────────────────────
   let safetyResult = null;
+  let mcpResult = null;
   try {
-    const mcpResult = await checkTextSafety(text, toolName, contentSource);
+    mcpResult = await checkTextSafety(text, toolName, contentSource);
     const notRun = parseNotRun(mcpResult);
     if (notRun) { noteUnchecked(notRun); return; }           // turned off, out of credits or rate limited
     safetyResult = parseTextSafetyResult(mcpResult);
@@ -222,8 +224,11 @@ async function main() {
   clearNotices(sessionId, NOT_RUN_CODES.map(noticeKey));     // the scan runs (again)
 
   // ── Tell Claude when the content is unsafe, or was not scanned ───────────
-  if (action === "UNKNOWN") addContext(buildNotChecked(toolName, contentSource));
-  else if (action !== "ALLOW") addContext(buildWarning(toolName, contentSource, safetyResult));
+  if (action !== "ALLOW" && action !== "UNKNOWN") { addContext(buildWarning(toolName, contentSource, safetyResult)); return; }
+  // The scan ran: when the account's credits are running low, say so once, after any other note.
+  const low = lowCreditsNotice(sessionId, mcpResult);
+  const notes = [action === "UNKNOWN" ? buildNotChecked(toolName, contentSource) : "", low].filter(Boolean);
+  if (notes.length) addContext(notes.join("\n\n"));
 }
 
 main();

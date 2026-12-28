@@ -60,6 +60,16 @@ def rate_payload(**over):
     return payload
 
 
+# What a personal account (the Free plan) gets: a reset time, no purchase link, no contacts.
+PERSONAL_QUOTA_MESSAGE = "You've used all your credits for this period. Resets 2027-01-12."
+PERSONAL_RATE_MESSAGE = "You have sent too many requests. Retry after 49 seconds."
+RESETS_AT = "2027-01-11T16:00:00.000Z"
+PERSONAL_QUOTA = dict(reason="plan_exhausted", scope="personal", role=None, organizationName=None, resetsAt=RESETS_AT,
+                      purchaseUrl=None, contacts=[], message=PERSONAL_QUOTA_MESSAGE)
+PERSONAL_RATE = dict(scope="personal", limit={"perMinute": 20, "perHour": 300}, retryAfterSeconds=49,
+                     message=PERSONAL_RATE_MESSAGE)
+
+
 def quota(tool="check_url_safety", **over):
     return mcp_client.QuotaExceeded(tool, quota_payload(**over))
 
@@ -108,6 +118,16 @@ class CallTool(unittest.TestCase):
         self.assertEqual(str(exc), "check_url_safety did not run because the credits for it are used up (QUOTA_EXCEEDED)")
         self.assertIsInstance(exc, mcp_client.NotRun)
         self.assertNotIsInstance(exc, mcp_client.ToolDisabled)
+
+    def test_quota_exceeded_on_a_personal_plan_keeps_the_reset_time_as_utc(self):
+        with self.assertRaises(mcp_client.QuotaExceeded) as caught:
+            self.call("check_url_safety", mcp_reply("QUOTA_EXCEEDED: …", json.dumps(quota_payload(**PERSONAL_QUOTA))))
+        exc = caught.exception
+        self.assertEqual((exc.message, exc.details_url, exc.resets_at), (PERSONAL_QUOTA_MESSAGE, USAGE_URL, RESETS_AT))
+        self.assertEqual(quota(resetsAt="2027-01-12T00:00:00+08:00").resets_at, RESETS_AT)
+        self.assertEqual(quota().resets_at, "")  # an organization's empty wallet does not reset
+        for junk in ("", "soon", "2027-01-12T00:00:00", 1799999999, {}, True):
+            self.assertEqual(quota(resetsAt=junk).resets_at, "")
 
     def test_rate_limited_is_raised_from_its_code_with_the_wait(self):
         with self.assertRaises(mcp_client.RateLimited) as caught:
@@ -242,6 +262,38 @@ class Hooks(unittest.TestCase):
         self.assertTrue(result["message"].endswith(f"Tell the user: {QUOTA_MESSAGE}"))
         self.assertNotIn("unsafe URL", result["message"])
         self.assertEqual(hooks._pending_notes, {})
+
+    def test_a_personal_plan_used_up_allows_by_default_and_the_note_gives_the_reset_time(self):
+        self.assertIsNone(self.pre(quota(**PERSONAL_QUOTA))[0])
+        note = self.post([{"action": "ALLOW"}])[0].partition("\n\n")[0]
+        self.assertTrue(note.startswith("[AGENT LOOKER] check_url_safety did not run because the credits for it are used up (QUOTA_EXCEEDED)"))
+        self.assertIn("Do not call check_url_safety yourself in this session until the user says credits are available again, "
+                      f"or until the limit has reset at {RESETS_AT}, and do not look for another way to run the check.", note)
+        self.assertIn(f"The usage page is {USAGE_URL} (pass it on with the message).", note)
+        self.assertTrue(note.endswith(f"Tell the user once: {PERSONAL_QUOTA_MESSAGE}"))
+        for word in ("buy", "Buy", "pricing", "admin", "unsafe URL"):
+            self.assertNotIn(word, note)
+
+        self.assertEqual(self.pre(quota(**PERSONAL_QUOTA))[2], [])  # same session: said once
+        self.assertIsNone(self.post([{"action": "ALLOW"}])[0])
+
+    def test_a_personal_plan_used_up_blocks_when_fail_closed_is_on_and_says_when_it_resets(self):
+        result, _, _ = self.pre(quota(**PERSONAL_QUOTA), fail_closed=True)
+        self.assertEqual(result["action"], "block")
+        self.assertIn("Blocking because fail_closed is on; this is not a verdict on the URL.", result["message"])
+        self.assertIn(USAGE_URL, result["message"])
+        self.assertTrue(result["message"].endswith(f"Tell the user: {PERSONAL_QUOTA_MESSAGE}"))
+
+    def test_a_personal_account_rate_limited_follows_fail_closed_with_its_own_message(self):
+        self.assertIsNone(self.pre(rate(**PERSONAL_RATE))[0])
+        note = self.post([{"action": "ALLOW"}])[0]
+        self.assertIn("Do not call check_url_safety yourself for about 49 seconds", note)
+        self.assertIn(f"Tell the user once: {PERSONAL_RATE_MESSAGE}", note)
+        self.assertNotIn("limit has reset", note)
+
+        blocked, _, _ = self.pre(rate(**PERSONAL_RATE), fail_closed=True, session_id="s2")
+        self.assertEqual(blocked["action"], "block")
+        self.assertTrue(blocked["message"].endswith(f"Tell the user: {PERSONAL_RATE_MESSAGE}"))
 
     def test_rate_limited_allows_by_default_with_the_wait_and_blocks_when_fail_closed_is_on(self):
         self.assertIsNone(self.pre(rate())[0])

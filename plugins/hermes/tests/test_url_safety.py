@@ -41,7 +41,7 @@ class CheckUrlSafetyNormalisation(unittest.TestCase):
 
     def test_old_backend_shape_is_analyzed(self):
         result, call = self.call({"url": "u", "isSafe": False, "threats": ["MALWARE"]})
-        self.assertEqual(result, {"status": "analyzed", "level": "unsafe", "unsafe": True, "threats": ["MALWARE"], "trust_score": None, "reasons": []})
+        self.assertEqual(result, {"status": "analyzed", "level": "unsafe", "unsafe": True, "threats": ["MALWARE"], "trust_score": None, "reasons": [], "billing": None})
         self.assertEqual(call.call_args.args, ("check_url_safety", {"url": "https://x.test/"}))
 
     def test_oldest_shape_flattens_threat_objects(self):

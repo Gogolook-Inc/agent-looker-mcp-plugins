@@ -1,11 +1,11 @@
 {
   "name": "agent-looker-for-claude-code",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "URL safety check, content moderation, and risk reporting for AI agents via AgentLooker MCP server",
   "author": {
     "name": "Gogolook Inc.",
     "email": "support@agentlooker.ai",
-    "url": "https://www.gogolook.com/zh-tw/contact"
+    "url": "https://www.gogolook.com/contact"
   },
   "homepage": "https://agentlooker.ai/",
   "repository": "https://github.com/Gogolook-Inc/agent-looker-mcp-plugins",
