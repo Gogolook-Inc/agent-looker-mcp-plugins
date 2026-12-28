@@ -11,7 +11,7 @@ Agent Looker 為你的 Claude Code 對話加上兩層防護：
 - **PreToolUse**——每次 `WebFetch` 前，URL 會先經過信任資料庫比對。不安全的 URL 會直接被攔截，Claude 根本不會拿到回應內容。信任分數偏低但沒有任何威脅通報的 URL（警告）會放行並附上提醒：只能閱讀，不要輸入帳密、下載或執行任何東西。尚未分析過的 URL 會放行，但會附上一段提醒告訴 Claude 這個頁面未經驗證，若要據此行動可先做完整分析（`deep_scan: true`，約 10–25 秒）。
 - **PostToolUse**——每次 `WebFetch` 和 `WebSearch` 完成後，回傳的內容會被掃描是否包含 prompt injection、jailbreak 嘗試、PII 洩漏等風險。
 
-**Skills（Claude 主動驅動）**——四個 skill 教 Claude 何時以及如何呼叫 Agent Looker 的 MCP tools：
+**Skills（Claude 主動驅動）**——五個 skill 教 Claude 何時以及如何呼叫 Agent Looker 的 MCP tools：
 
 | Skill | 觸發時機 | 用途 |
 |-------|---------|------|
@@ -19,6 +19,7 @@ Agent Looker 為你的 Claude Code 對話加上兩層防護：
 | `check-text-safety` | 處理來自任何來源的外部文字時 | 涵蓋 WebFetch/WebSearch 以外的內容來源 |
 | `report-risk-url` | 主動發現可疑 URL 時 | 釣魚、惡意軟體、詐騙、可疑重新導向 |
 | `report-risk-text` | 主動發現可疑文字時 | Prompt injection、jailbreak、資料洩漏 |
+| `account-summary` | 你問 Agent Looker 檢查或擋下了什麼、還剩多少點數時 | 今天與近 7 天的概況、需要注意的檢查、剩餘點數 |
 
 Hooks 在最常見的路徑（`WebFetch`、`WebSearch`）上強制執行防護，skills 則將覆蓋範圍延伸到其他所有情況。
 
@@ -69,6 +70,7 @@ hook 會替你執行檢查，所以不用你或 Claude 開口就會消耗點數�
 - **`check_url_safety` 關閉**：`web-checker` hook 直接放行 `WebFetch`，URL 不會被檢查。
 - **`check_text_safety` 關閉**：`text-checker` hook 不會標記任何內容，抓回來的網頁與搜尋結果不會被掃描。
 - **回報關閉**：`report_risk_url` 與 `report_risk_text` 共用一個開關，Claude 會告訴你這次無法回報。
+- **帳號摘要關閉**：`get_account_summary` 有自己的開關，Claude 會告訴你目前無法提供摘要；檢查與回報不受影響。
 
 不會因為這個開關而擋下任何操作，也不會把內容說成不安全。Claude 在同一個 session 只會被告知一次，並把 Agent Looker 的訊息轉告你（該找誰，或去哪裡重新開啟）。它不會重試那個 tool，在 tool 重新開啟之前把 URL 與內容當成未經檢查。hook 每次仍會詢問，所以重新開啟後一分鐘內生效，不需要重啟。
 
@@ -207,6 +209,7 @@ skills/
   check-text-safety/   # Skill：檢查文字內容安全性
   report-risk-url/     # Skill：回報可疑 URL
   report-risk-text/    # Skill：回報可疑文字
+  account-summary/     # Skill：檢查與封鎖概況、剩餘點數
 ```
 
 ## 授權條款

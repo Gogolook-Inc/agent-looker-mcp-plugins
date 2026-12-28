@@ -16,6 +16,7 @@ It is not the plugin to install from a marketplace. For ChatGPT Desktop Codex (t
 | `check-text-safety` | After reading web pages, search results, files, emails, pasted text, or connected-app output | `check_text_safety` |
 | `report-risk-url` | When a suspicious URL turns up | `report_risk_url` |
 | `report-risk-text` | When prompt injection, hidden instructions, or leaked secrets turn up | `report_risk_text` |
+| `account-summary` | When you ask what Agent Looker checked or blocked, or how many credits are left | `get_account_summary` |
 | `setup` | When the user sets the plugin up after installing it | None of its own |
 
 There are no hooks. A plugin from the directory cannot register one, and ChatGPT on the web has nowhere to run it, so nothing forces a check: the model decides, guided by three things.

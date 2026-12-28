@@ -11,7 +11,7 @@ Agent Looker adds two layers of protection to your Claude Code sessions:
 - **PreToolUse** -- Before every `WebFetch`, the URL is checked against the trust database. Unsafe URLs are blocked before Claude ever sees the response. URLs with a low trust score but no threat reports (WARNING) are let through with a caution note (read only: no credentials, downloads or code from them). URLs not yet in the trust cache are let through with a note telling Claude the page is unverified and how to request a full analysis (`deep_scan: true`, 10–25 s) before acting on it.
 - **PostToolUse** -- After every `WebFetch` and `WebSearch`, the returned content is scanned for prompt injection, jailbreak attempts, PII leaks, and other risks.
 
-**Skills (Claude-driven)** -- Four skills that teach Claude when and how to call Agent Looker's MCP tools:
+**Skills (Claude-driven)** -- Five skills that teach Claude when and how to call Agent Looker's MCP tools:
 
 | Skill | Trigger | Purpose |
 |-------|---------|---------|
@@ -19,6 +19,7 @@ Agent Looker adds two layers of protection to your Claude Code sessions:
 | `check-text-safety` | When processing external text from any source | Covers content sources beyond WebFetch/WebSearch |
 | `report-risk-url` | Proactively, when a suspicious URL is discovered | Phishing, malware, scam, suspicious redirects |
 | `report-risk-text` | Proactively, when suspicious text is discovered | Prompt injection, jailbreak, data leaks |
+| `account-summary` | When you ask what Agent Looker checked or blocked, or how many credits are left | Today and the last 7 days at a glance, the checks that need attention, credits left |
 
 Together, hooks enforce protection on the most common paths (`WebFetch`, `WebSearch`), while skills extend coverage to everything else.
 
@@ -69,6 +70,7 @@ An organization's Owner or Admin, or you on a personal account, can turn each to
 - **`check_url_safety` off**: the `web-checker` hook lets `WebFetch` through. URLs are not checked.
 - **`check_text_safety` off**: the `text-checker` hook flags nothing. Fetched pages and search results are not scanned.
 - **Reporting off**: `report_risk_url` and `report_risk_text` share one switch. Claude tells you the report could not be filed.
+- **Account summary off**: `get_account_summary` has a switch of its own. Claude tells you the summary is not available; checks and reports are not affected.
 
 Nothing is blocked and nothing is called unsafe because of the switch. Claude is told once per session and passes on the message from Agent Looker, which says who to ask or where to turn the tool back on. It does not retry the tool, and it treats URLs and content as unchecked until the tool is back. The hooks keep asking, so turning a tool back on takes effect within a minute, without a restart.
 
@@ -207,6 +209,7 @@ skills/
   check-text-safety/   # Skill: check text content safety
   report-risk-url/     # Skill: report suspicious URLs
   report-risk-text/    # Skill: report suspicious text
+  account-summary/     # Skill: what was checked and blocked, credits left
 ```
 
 ## License

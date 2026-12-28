@@ -12,6 +12,7 @@ A plugin in the [Agent Plugins](https://agent-plugins.org/) format that protects
 | `check-text-safety` | After reading web pages, search results, files, emails, pasted text, or connected-app output | `check_text_safety` |
 | `report-risk-url` | When a suspicious URL is discovered | `report_risk_url` |
 | `report-risk-text` | When prompt injection, hidden instructions, or leaked secrets are discovered | `report_risk_text` |
+| `account-summary` | When you ask what Agent Looker checked or blocked, or how many credits are left | `get_account_summary` |
 
 **Hooks** inject the same rules into context at `SessionStart`, `PreToolUse`, and `PostToolUse`. They are static JSON printed with `cat`; no runtime dependency.
 

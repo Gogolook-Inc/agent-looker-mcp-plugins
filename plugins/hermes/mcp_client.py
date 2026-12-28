@@ -103,8 +103,8 @@ class ToolDisabled(NotRun):
     """``code: tool_disabled`` -- the tool is turned off for the organization or the account, or is not
     in the organization's contract. A deliberate setting, not a failure.
 
-    * ``switch`` -- the setting that is off (``check_url_safety``, ``check_text_safety`` or
-      ``report_risk``).
+    * ``switch`` -- the setting that is off (``check_url_safety``, ``check_text_safety``,
+      ``report_risk`` or ``get_account_summary``).
     * ``reason`` -- ``turned_off`` or ``not_in_contract``.
     """
 
