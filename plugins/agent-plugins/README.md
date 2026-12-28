@@ -1,6 +1,6 @@
 # Agent Looker for Agent Plugins
 
-A plugin in the [Agent Plugins](https://agent-plugins.org/) format that protects AI agents from unsafe URLs, malicious content, and prompt injection via the [Agent Looker](https://agentlooker.ai/) MCP server. The format is vendor-neutral; ChatGPT is the first host this README covers.
+A plugin in the [Agent Plugins](https://agent-plugins.org/) format that protects AI agents from unsafe URLs, malicious content, and prompt injection via the [Agent Looker](https://agentlooker.ai/) MCP server. The format is vendor-neutral; ChatGPT Desktop Codex (the ChatGPT desktop app in Work or Codex mode) is the first host this README covers. For ChatGPT Web, see [`plugins/chatgpt`](../chatgpt/README.md).
 
 ## What it does
 
@@ -32,6 +32,43 @@ check_url_safety ──UNSAFE───> refuse, tell the user the threat categor
                                          ──ALLOW──> continue
 ```
 
+### Credits
+
+Checks cost credits. `check_url_safety` and `check_text_safety` are charged; `report_risk_url` and `report_risk_text` are free. Checking the same URL again within an hour is not charged again, and a check that fails is not charged. The current cost of each check is shown in the dashboard under **Settings > Tools**.
+
+This plugin has no hook that calls Agent Looker by itself. The safety rules tell the agent to check a URL before opening it and to scan external content after reading it, so in ordinary use credits are spent on most pages the agent reads, without you asking for each check.
+
+- **Personal account**: you are on the Free plan, with an allowance of credits for each period. The period starts on the day you signed up and resets on that day every month, not on the 1st. When the allowance is used up the checks stop until the reset date, then resume on their own; there is nothing to buy.
+- **Organization**: checks are paid from the organization's credits, and an Owner or Admin may also give each member a monthly limit.
+- **Where to see it**: the dashboard under **Settings > Usage** shows what you have used, what is left and when it resets.
+- **Running low**: every check reports what is left of your allowance (a personal plan, or the monthly limit your organization gave you). When a tenth or less is left, the rules ask the agent to tell you once per session how many credits are left, when they reset and where to see your usage. Nothing is blocked and the checks keep running. An organization's shared credits have no allowance to compare with, so there is no such notice for them.
+- **Request limits**: an account can make only so many calls per minute and per hour. When the agent reads many pages in a row or in parallel, the checks over the limit are skipped, and they resume within about a minute.
+
+What happens when the credits run out or a limit is reached is described under [When a check cannot run](#when-a-check-cannot-run).
+
+### When a tool is turned off
+
+An organization's Owner or Admin, or you on a personal account, can turn each tool off in the dashboard under **Settings > Tools**, and an organization's contract may not include every tool. A tool that is off is not run and not charged; it answers `TOOL_DISABLED` instead of a verdict.
+
+The model then stops calling that tool for the rest of the session instead of trying it again before every action. It tells you once, passing on the message from Agent Looker (who to ask, or where to turn the tool back on), and carries on with the task, treating URLs and content as unchecked. Nothing is blocked and nothing is called unsafe because of the switch. `report_risk_url` and `report_risk_text` share one switch; when it is off, the model tells you the report could not be filed.
+
+This is a rule in the skills and the injected context, not something the plugin enforces. After you turn a tool back on, tell the model or start a new conversation.
+
+### When a check cannot run
+
+Agent Looker can also answer without running a check. None of these answers is a verdict: nothing was checked, and nothing was found unsafe.
+
+| Agent Looker answers | Meaning | What the model does |
+|---|---|---|
+| `QUOTA_EXCEEDED` | The credits are used up: an empty wallet, a balance too low for the call, your monthly limit, or a personal plan's allowance for the period | Tells you once, passing on the message from Agent Looker (who to ask, where to buy credits, or the date a personal plan resets) with the usage page, and stops calling the tool until you say credits are available or the reset date has passed. A personal plan has nothing to buy: the checks stay off until the reset date, then resume on their own |
+| `RATE_LIMITED` | Too many requests were sent | Tells you once, and waits the number of seconds given in the answer before calling the tool again |
+| `NOT CHECKED (UNKNOWN)` from `check_text_safety` | The scan failed or timed out | Treats the content as unverified, and may retry once after a moment. It does not call the content unsafe |
+| `Error: … (ref: err_…)`, or `Error: Agent Looker billing is temporarily unavailable …` | An internal error or a timeout, or the credits could not be charged | Retries once after a moment, then tells you and gives you the `ref`, which identifies the error for support |
+| Input over the limit: `text` 100,000 characters, `url` 8,192, or a request over about 100 KB | Too long to check | Shortens the input or sends long content in parts |
+| Sign-in refused: `account_removed`, `membership_pending`, `membership_declined`, `organization_suspended` | You were removed from the organization, your request to join is waiting for approval or was declined, or the organization is suspended. Signing in again does not fix these | The tools cannot be called. The sign-in page shows the reason; an organization admin has to fix it, or Agent Looker for a suspended organization |
+
+In all of these cases the model carries on with the task and treats URLs and content as unchecked. As with a tool that is turned off, this is a rule the model follows, not something the plugin enforces; after the cause is gone, tell the model or start a new conversation.
+
 ## Requirements
 
 - An Agent Looker account ([dashboard](https://app.agentlooker.ai/))
@@ -39,7 +76,7 @@ check_url_safety ──UNSAFE───> refuse, tell the user the threat categor
 
 ## Installation
 
-### ChatGPT desktop (Work)
+### ChatGPT Desktop Codex
 
 1. **Plugins → Add plugin marketplace**
 2. **Source**: `Gogolook-Inc/agent-looker-mcp-plugins`
@@ -49,13 +86,17 @@ check_url_safety ──UNSAFE───> refuse, tell the user the threat categor
 
 To share inside your organization: **Plugins → Personal →** plugin menu **→ Publish**.
 
-### ChatGPT web
+### ChatGPT Web
 
-The browser has no filesystem, so only the MCP connector applies:
+Not this plugin. ChatGPT Web gets [`plugins/chatgpt`](../chatgpt/README.md) from the ChatGPT plugin directory. Until it is listed there, only the MCP server applies:
 
 1. **Settings → Security and login → Developer mode**
 2. **Plugins → +**, choose **Public endpoint**, URL `https://api.agentlooker.ai/mcp`
 3. Sign in
+
+## ChatGPT Web package
+
+The plugin for ChatGPT Web, the one listed in the ChatGPT plugin directory, is a separate one, [`plugins/chatgpt`](../chatgpt/README.md): the same skills and MCP server without hooks, which the directory does not accept. It carries the same version as this plugin, so raise `version` in both `plugin.json` files together.
 
 ## Environments
 
