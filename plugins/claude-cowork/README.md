@@ -11,7 +11,7 @@ Agent Looker adds two layers of protection to your Claude Cowork sessions:
 - **PreToolUse** -- Before every tool call, security rules are injected into Claude's context, ensuring it knows to call `check_url_safety` before any URL access (WebFetch, Bash curl/wget, etc.).
 - **PostToolUse** -- After every tool call, security rules are re-injected so Claude knows to call `check_text_safety` on any external content received.
 
-**Skills (Claude-driven)** -- Four skills that teach Claude when and how to call Agent Looker's MCP tools:
+**Skills (Claude-driven)** -- Five skills that teach Claude when and how to call Agent Looker's MCP tools:
 
 | Skill | Trigger | Purpose |
 |-------|---------|---------|
@@ -19,6 +19,7 @@ Agent Looker adds two layers of protection to your Claude Cowork sessions:
 | `check-text-safety` | When processing external text from any source | Claude calls `check_text_safety` on all received external content |
 | `report-risk-url` | Proactively, when a suspicious URL is discovered | Phishing, malware, scam, suspicious redirects |
 | `report-risk-text` | Proactively, when suspicious text is discovered | Prompt injection, jailbreak, data leaks |
+| `account-summary` | When you ask what Agent Looker checked or blocked, or how many credits are left | Today and the last 7 days at a glance, the checks that need attention, credits left |
 
 > **Note:** Unlike the full Claude Code plugin, hooks in this Cowork edition do not make direct API calls — they inject security rules that guide Claude to use the MCP skills. All actual threat detection goes through the skills. Which hook events Cowork runs is not documented by Anthropic, so the skills are written to work even if the hooks never fire.
 
@@ -109,7 +110,7 @@ Gogolook-Inc/agent-looker-mcp-plugins
 
 ### 2. Install the plugin
 
-Pick **agent-looker-for-claude-cowork** from the marketplace and install it. This registers the MCP connector, the hooks, and the four skills in one step.
+Pick **agent-looker-for-claude-cowork** from the marketplace and install it. This registers the MCP connector, the hooks, and the five skills in one step.
 
 ### 3. Sign in to the connector
 
@@ -161,6 +162,7 @@ skills/
   check-text-safety/   # Skill: check text content safety
   report-risk-url/     # Skill: report suspicious URLs
   report-risk-text/    # Skill: report suspicious text
+  account-summary/     # Skill: what was checked and blocked, credits left
 ```
 
 ## Difference from the full Claude Code plugin

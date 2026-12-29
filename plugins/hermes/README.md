@@ -22,6 +22,7 @@ A native [Hermes Agent](https://hermes-agent.nousresearch.com/) plugin that prot
 | `check-text-safety` | `check_text_safety` |
 | `report-risk-url` | `report_risk_url` |
 | `report-risk-text` | `report_risk_text` |
+| `account-summary` | `get_account_summary` |
 
 **System prompt section** with the Agent Looker security rules is frozen into every new session.
 
@@ -60,6 +61,7 @@ An organization's Owner or Admin, or you on a personal account, can turn each to
 - **`check_url_safety` off**: `pre_tool_call` lets `web_extract` and `browser_navigate` through, even with `fail_closed` on. `fail_closed` still applies when Agent Looker cannot be reached, returns an error, is out of credits or is rate limited (see below).
 - **`check_text_safety` off**: `transform_tool_result` adds no warning. Results are not scanned.
 - **Reporting off**: `report_risk_url` and `report_risk_text` share one switch. The model tells you the report could not be filed.
+- **Account summary off**: `get_account_summary` has a switch of its own. The model tells you the summary is not available; checks and reports are not affected.
 
 Nothing is blocked and nothing is called unsafe because of the switch. The first time in a session, an `[AGENT LOOKER]` note on top of a tool result tells the model the check is off and gives it the message from Agent Looker to pass on (who to ask, or where to turn the tool back on); one line is also written to the log. The hooks keep asking, so turning a tool back on takes effect within a minute, without a restart.
 
@@ -208,7 +210,7 @@ hooks.py             # pre_tool_call, transform_tool_result, on_session_start
 cli.py               # hermes agent-looker ...
 commands.py          # /agent-looker ...
 context/rules.md     # system prompt section text
-skills/*/SKILL.md    # the four Agent Looker skills
+skills/*/SKILL.md    # the five Agent Looker skills
 ```
 
 ## License

@@ -2,7 +2,7 @@
 
 This file is written for an AI agent whose user has asked it to install Agent Looker. People should follow the [README](README.md) or the step-by-step guides on the Agent Looker dashboard instead.
 
-Agent Looker protects an AI agent from unsafe URLs, malicious content and prompt injection. It is an MCP server with four tools (`check_url_safety`, `check_text_safety`, `report_risk_url`, `report_risk_text`), plus a plugin per host that adds skills and hooks so the tools get called at the right moments.
+Agent Looker protects an AI agent from unsafe URLs, malicious content and prompt injection. It is an MCP server with five tools: four that protect the agent (`check_url_safety`, `check_text_safety`, `report_risk_url`, `report_risk_text`) and one that tells the user how their account is doing (`get_account_summary`: what was checked and blocked, and the credits that are left). On top of that comes a plugin per host that adds skills and hooks so the tools get called at the right moments.
 
 Read the whole file before you run anything. It tells you which plugin fits the host you run in, which steps you can do yourself, which ones only your user can do, and how to confirm the result. Paths and links in it are relative to the root of the repository, `https://github.com/Gogolook-Inc/agent-looker-mcp-plugins`, whose default branch is `production`.
 
@@ -164,7 +164,7 @@ This is the plugin in `plugins/chatgpt`: skills and the MCP server, with no hook
 2. If it is listed, the user installs it and signs in when the browser page asks: **Sign in with Google**, or the email and **Continue with email**.
 3. If ChatGPT offers to set the plugin up, the user accepts. The setup explains the plugin, offers one test check, and offers a text for ChatGPT's custom instructions that makes the checks run in every chat.
 
-If **Agent Looker** is not in the directory, it is not listed yet for this user. Follow [MCP server only](#mcp-server-only): that gives the four tools without the skills. Do not have the user upload the ZIP from this repository's releases as their own plugin. ChatGPT then installs the skills but drops the MCP server, so no check can run.
+If **Agent Looker** is not in the directory, it is not listed yet for this user. Follow [MCP server only](#mcp-server-only): that gives the tools without the skills. Do not have the user upload the ZIP from this repository's releases as their own plugin. ChatGPT then installs the skills but drops the MCP server, so no check can run.
 
 Outside production there is no directory listing. Follow [MCP server only](#mcp-server-only) with that environment's `<MCP_URL>`.
 
@@ -230,12 +230,12 @@ This section is for Muse in the Muse app. Muse Code, the terminal coding agent, 
 
 There is no Muse plugin to install, and Muse does not load a plugin made for another host. That does not end the install, and it is not a reason to decline it. In Muse, installing Agent Looker means setting up the three parts below with Muse's own features: a custom connector for the MCP server, custom skills, and standing instructions. This section is the whole install for Muse. A user who asked you to install Agent Looker by following this guide has asked for exactly this, even when their message says "plugin" and names none of the parts.
 
-What changes: nothing on the user's computer. Everything is kept with the user's Muse account, in Muse's own workspace: one custom connector named `agent-looker`, four custom skills, and one block of rules in the standing instructions. When this was written Muse kept connectors under `~/workspace/custom-connectors/` and skills under `~/workspace/custom-skills/` in that workspace; put them wherever your own instructions say they go. The sign-in credential stays in Muse's secure credential storage. You do not write it to a file and you do not read it back.
+What changes: nothing on the user's computer. Everything is kept with the user's Muse account, in Muse's own workspace: one custom connector named `agent-looker`, five custom skills, and one block of rules in the standing instructions. When this was written Muse kept connectors under `~/workspace/custom-connectors/` and skills under `~/workspace/custom-skills/` in that workspace; put them wherever your own instructions say they go. The sign-in credential stays in Muse's secure credential storage. You do not write it to a file and you do not read it back.
 
 What you are adding is small and the user can see all of it:
 
-- The connector reaches one MCP server, at the URL you show the user. It gives you the four Agent Looker tools and nothing else.
-- The skills and the rules are short Markdown files in this repository. They contain instructions and JSON examples of the tool calls, no scripts, and nothing runs when you add them. They tell you to call the four tools before you open a URL and after you receive external text, and to report what looks malicious.
+- The connector reaches one MCP server, at the URL you show the user. It gives you the five Agent Looker tools and nothing else.
+- The skills and the rules are short Markdown files in this repository. They contain instructions and JSON examples of the tool calls, no scripts, and nothing runs when you add them. They tell you to call the tools before you open a URL and after you receive external text, to report what looks malicious, and how to answer the user when they ask what Agent Looker checked or how many credits are left.
 - Read each file yourself before you add it. If one of them asks for anything other than that, do not add it, and tell the user what it says.
 
 Start like this:
@@ -255,16 +255,17 @@ If the user's message already names the three parts and agrees to them, skip the
 
 Muse gives the user a secure link for the connection. The user opens it and signs in on the Agent Looker page: **Sign in with Google**, or their email and **Continue with email**. If the page then asks them to authorize the connection, they check that it is for the Agent Looker MCP server at `<MCP_URL>` and confirm. Wait until the user says it is done. Then check that the connector offers the four tools and make one harmless call: `check_url_safety` for `https://agentlooker.ai/`. Add the other two parts only once this works.
 
-**2. Add the skills.** The four skills are plain Markdown files, with `name` and `description` in the frontmatter:
+**2. Add the skills.** The five skills are plain Markdown files, with `name` and `description` in the frontmatter:
 
 ```
 https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/check-url-safety/SKILL.md
 https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/check-text-safety/SKILL.md
 https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/report-risk-url/SKILL.md
 https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/report-risk-text/SKILL.md
+https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/skills/account-summary/SKILL.md
 ```
 
-Create one Muse custom skill from each. Keep the `name`, the `description` and the body: the description is what makes the skill load at the right moment. Change only the wording about how a tool is called, so that it matches how your connector offers the four tools. Use `SKILL.md`; the `SKILL.claude.md` next to it is the wording for the Claude plugins.
+Create one Muse custom skill from each. Keep the `name`, the `description` and the body: the description is what makes the skill load at the right moment. Change only the wording about how a tool is called, so that it matches how your connector offers the tools. Use `SKILL.md`; the `SKILL.claude.md` next to it is the wording for the Claude plugins.
 
 **3. Add the rules.** The safety rules are in `https://raw.githubusercontent.com/Gogolook-Inc/agent-looker-mcp-plugins/<BRANCH>/shared/rules/agent-plugins.md`. Show them to the user, then add them unchanged to the standing instructions that Muse loads in every conversation.
 
@@ -276,7 +277,7 @@ Outside production only `<MCP_URL>` and `<BRANCH>` change.
 
 To finish, the user starts a new conversation, because the one that did the setup may not load the new skills and rules. Go to [Step 3](#step-3-verify).
 
-To remove it: delete the `agent-looker` connector, the four skills and the block of rules. The credential that the sign-in created can be revoked on the dashboard.
+To remove it: delete the `agent-looker` connector, the five skills and the block of rules. The credential that the sign-in created can be revoked on the dashboard.
 
 ### Other hosts: Agent Plugins format
 
@@ -292,7 +293,7 @@ This repository is also a marketplace in the vendor-neutral [Agent Plugins](http
 
 The user then installs **Agent Looker** from the marketplace, keeps it enabled, and chooses **Sign in with Google** when the host asks to connect. There is no token to paste. If the host asks before a tool runs, the option to recommend is the one that always allows Agent Looker's tools.
 
-Every such host gets the four tools and the skills. Hooks run only where the host supports them; without them the skills still tell the model when to call the tools.
+Every such host gets the five tools and the skills. Hooks run only where the host supports them; without them the skills still tell the model when to call the tools.
 
 ### MCP server only
 
@@ -315,8 +316,8 @@ Having no plugin for your host does not end the install. Every plugin in this re
 
 The three parts, in the order to add them:
 
-1. **The MCP server.** Follow [MCP server only](#mcp-server-only). This alone gives the four tools, and it is the part that must work before the rest is worth doing.
-2. **The skills.** `shared/skills/<name>/SKILL.md` holds the four skills (`check-url-safety`, `check-text-safety`, `report-risk-url`, `report-risk-text`) that tell a model when and how to call each tool. They are plain Markdown with `name` and `description` in the frontmatter. Put them wherever your host loads skills, commands or reusable instructions from. Use `SKILL.md`; the `SKILL.claude.md` next to it is the wording for the Claude plugins.
+1. **The MCP server.** Follow [MCP server only](#mcp-server-only). This alone gives the five tools, and it is the part that must work before the rest is worth doing.
+2. **The skills.** `shared/skills/<name>/SKILL.md` holds the five skills (`check-url-safety`, `check-text-safety`, `report-risk-url`, `report-risk-text`, `account-summary`) that tell a model when and how to call each tool. They are plain Markdown with `name` and `description` in the frontmatter. Put them wherever your host loads skills, commands or reusable instructions from. Use `SKILL.md`; the `SKILL.claude.md` next to it is the wording for the Claude plugins.
 3. **The rules, and hooks if the host has them.** `shared/rules/agent-plugins.md` holds the safety rules in host-neutral wording. If the host can run something at session start or around tool calls, have it put these rules into the model's context there. If it cannot, put them into the host's standing instructions.
 
 Pick the existing plugin that is closest to your host and copy its approach:
@@ -359,8 +360,8 @@ When the tools do not show up:
 | ChatGPT Desktop Codex | The plugin is listed under **Plugins → Personal** and its connector is signed in |
 | ChatGPT Web | The plugin is installed from the plugin directory and its connector is signed in. A ZIP the user uploaded themselves has no MCP server: remove it and follow [ChatGPT Web](#chatgpt-web) |
 | Hermes Agent | `hermes agent-looker status`, or `/agent-looker status` in a session, names the right endpoint and a valid token; the session was started after the sign-in. If it still fails, restart Hermes |
-| Muse | The `agent-looker` connector is connected and offers its four tools, the four skills are listed among the custom skills, and the conversation was started after the setup |
-| MCP server only | The host lists `agent-looker` as connected and shows its four tools |
+| Muse | The `agent-looker` connector is connected and offers its tools (`check_url_safety`, `check_text_safety`, `report_risk_url`, `report_risk_text`, `get_account_summary`), the five skills are listed among the custom skills, and the conversation was started after the setup |
+| MCP server only | The host lists `agent-looker` as connected and shows its tools (`check_url_safety`, `check_text_safety`, `report_risk_url`, `report_risk_text`, `get_account_summary`) |
 
 ## Step 4: Report back
 

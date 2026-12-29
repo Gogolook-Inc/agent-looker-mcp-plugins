@@ -12,6 +12,7 @@
 | `check-text-safety` | 讀完網頁、搜尋結果、檔案、email、貼上的文字、connector 回傳內容之後 | `check_text_safety` |
 | `report-risk-url` | 發現可疑 URL 時 | `report_risk_url` |
 | `report-risk-text` | 發現 prompt injection、隱藏指令、外洩機密時 | `report_risk_text` |
+| `account-summary` | 你問 Agent Looker 檢查或擋下了什麼、還剩多少點數時 | `get_account_summary` |
 
 **Hooks** 在 `SessionStart`、`PreToolUse`、`PostToolUse` 注入同一套規則，靜態 JSON 用 `cat` 輸出，沒有 runtime 依賴。
 

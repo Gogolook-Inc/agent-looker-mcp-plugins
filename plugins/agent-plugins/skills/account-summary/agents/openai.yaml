@@ -1,0 +1,11 @@
+interface:
+  display_name: "Account Summary"
+  short_description: "See what was blocked and the credits left"
+  default_prompt: "What did Agent Looker block today, and how many credits do I have left?"
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "agent-looker"
+      description: "Agent Looker MCP server: URL safety checks, text safety checks, and risk reporting"
+      transport: "streamable_http"
+      url: "https://api-staging.agentlooker.ai/mcp"
