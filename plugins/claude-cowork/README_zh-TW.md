@@ -11,7 +11,7 @@ Agent Looker 為你的 Claude Cowork 對話加上兩層防護：
 - **PreToolUse**——每次 tool call 前，將安全規則注入 Claude 的 context，確保 Claude 知道要在任何 URL 存取前呼叫 `check_url_safety`（WebFetch、Bash curl/wget 等）。
 - **PostToolUse**——每次 tool call 完成後，再次注入安全規則，提醒 Claude 對任何收到的外部內容呼叫 `check_text_safety`。
 
-**Skills（Claude 主動驅動）**——四個 skill 教 Claude 何時以及如何呼叫 Agent Looker 的 MCP tools：
+**Skills（Claude 主動驅動）**——五個 skill 教 Claude 何時以及如何呼叫 Agent Looker 的 MCP tools：
 
 | Skill | 觸發時機 | 用途 |
 |-------|---------|------|
@@ -19,6 +19,7 @@ Agent Looker 為你的 Claude Cowork 對話加上兩層防護：
 | `check-text-safety` | 處理來自任何來源的外部文字時 | Claude 對所有收到的外部內容呼叫 `check_text_safety` |
 | `report-risk-url` | 主動發現可疑 URL 時 | 釣魚、惡意軟體、詐騙、可疑重新導向 |
 | `report-risk-text` | 主動發現可疑文字時 | Prompt injection、jailbreak、資料洩漏 |
+| `account-summary` | 你問 Agent Looker 檢查或擋下了什麼、還剩多少點數時 | 今天與近 7 天的概況、需要注意的檢查、剩餘點數 |
 
 > **注意：** 與完整的 Claude Code plugin 不同，此 Cowork 版本的 hooks 不會直接呼叫 API——它們注入安全規則來引導 Claude 使用 MCP skills。所有實際的威脅偵測都透過 skills 進行。
 
@@ -107,7 +108,7 @@ Gogolook-Inc/agent-looker-mcp-plugins
 
 ### 2. 安裝 plugin
 
-在 marketplace 中選擇 **agent-looker-for-claude-cowork** 安裝。這一步會同時註冊 MCP connector、hooks 和四個 skills。
+在 marketplace 中選擇 **agent-looker-for-claude-cowork** 安裝。這一步會同時註冊 MCP connector、hooks 和五個 skills。
 
 ### 3. 登入 connector
 
@@ -155,6 +156,7 @@ skills/
   check-text-safety/   # Skill：檢查文字內容安全性
   report-risk-url/     # Skill：回報可疑 URL
   report-risk-text/    # Skill：回報可疑文字
+  account-summary/     # Skill：檢查與封鎖概況、剩餘點數
 ```
 
 ## 與完整 Claude Code plugin 的差異

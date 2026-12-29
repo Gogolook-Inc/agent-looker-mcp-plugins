@@ -16,6 +16,7 @@
 | `check-text-safety` | 讀完網頁、搜尋結果、檔案、信件、貼上的文字或已連接應用程式的回傳內容之後 | `check_text_safety` |
 | `report-risk-url` | 遇到可疑網址時 | `report_risk_url` |
 | `report-risk-text` | 遇到提示注入、隱藏指令或外洩的機密時 | `report_risk_text` |
+| `account-summary` | 你問 Agent Looker 檢查或擋下了什麼、還剩多少點數時 | `get_account_summary` |
 | `setup` | 使用者安裝後進行設定時 | 沒有專屬的工具 |
 
 這裡沒有 hook。從外掛目錄安裝的外掛不能註冊 hook，網頁版的 ChatGPT 也沒有地方執行，所以沒有任何機制能強制檢查，是否檢查由模型決定，依據有三個：
