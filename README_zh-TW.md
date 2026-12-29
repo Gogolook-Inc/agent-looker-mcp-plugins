@@ -39,7 +39,7 @@ Please install the Agent Looker plugin for the agent you are running in.
 Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
 ```
 
-還沒有專屬 plugin 的 agent（例如 Muse）也是貼同一段。這份文件會告訴它怎麼用自己的功能把 Agent Looker 接起來：連到 MCP server 的連接器、skill，以及常駐指示。沒有 hooks 的 agent 只是被提醒要檢查；沒先檢查就去抓網頁時，不會被擋下來。
+還沒有專屬 plugin 的 agent（例如 Muse）也是貼同一段。這份文件會告訴它怎麼用自己的功能把 Agent Looker 接起來：連到 MCP server 的連接器、skill，以及常駐指示。在 Muse 上還會照 [`shared/dashboard/`](shared/dashboard/README.md) 的參考範例，做出一個顯示帳號摘要的 Space。沒有 hooks 的 agent 只是被提醒要檢查；沒先檢查就去抓網頁時，不會被擋下來。
 
 ## 環境
 
@@ -80,6 +80,7 @@ shared/                           # 各平台共用內容的唯一來源
   skills/<name>/SKILL.claude.md   #   同一個 skill 的 Claude 版本（Claude Code、Claude Cowork）
   rules/claude.md                 #   Claude 上注入的安全規則
   rules/agent-plugins.md          #   同一套規則，Agent Plugins 平台的寫法
+  dashboard/                      #   帳號儀表板的參考頁面、圖示與規則，給要自己做儀表板的平台
 plugins/<platform>/               # 平台實際安裝的內容：自己的程式碼加上產生出來的副本
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
 scripts/package-chatgpt.mjs       # plugins/chatgpt/（ChatGPT Web）-> dist/*.zip，上傳到 ChatGPT 外掛目錄用
@@ -87,6 +88,12 @@ scripts/package-chatgpt.mjs       # plugins/chatgpt/（ChatGPT Web）-> dist/*.z
 ```
 
 每個平台只會安裝自己的 `plugins/<platform>/` 目錄，plugin 執行時讀不到 `shared/`，所以共用檔案會複製進各 plugin 並 commit。
+
+## 帳號儀表板參考範例
+
+[`shared/dashboard/`](shared/dashboard/README.md) 放的是 Agent Looker 在 ChatGPT 裡顯示的帳號儀表板：一份不依賴外部資源的 [`reference.html`](shared/dashboard/reference.html)、它用到的圖示，以及哪些要照做的說明。能顯示自有頁面的 agent（Muse 的 Space、canvas、artifact）照這份做出自己的版本，資料用 `get_account_summary` 即時取得。用瀏覽器開 `reference.html` 就能看；它跑的是範例資料，頁面上方會標示。
+
+後端的 ChatGPT 頁面（`src/mcp/apps/widget.ts`）有變動時，要一併更新 `reference.html` 和旁邊的 README。這個資料夾不會自動同步，`scripts/sync.mjs` 也不處理它。
 
 ## 修改方式
 
