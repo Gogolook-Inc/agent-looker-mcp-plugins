@@ -1,0 +1,624 @@
+<!doctype html>
+<!--
+  Agent Looker account dashboard: the reference page.
+
+  This is the page Agent Looker shows inside ChatGPT, with the ChatGPT bridge taken out. A host
+  that can show a page of its own (a space, a canvas, an artifact, a panel) builds its version
+  from this file and from README.md next to it.
+
+  Keep: the layout, the colours, the type, the icons, the wording, the states.
+  Replace: fetchSummary() in the script, the one place that knows where the data comes from.
+
+  The page is self-contained on purpose: no script, style, font or image is loaded from anywhere.
+-->
+<html lang="en" data-theme="dark" data-view="dashboard">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Looker</title>
+<style>
+/* ── Tokens. Dark is the default; light is the same page with other values. ── */
+:root{color-scheme:dark;--bg:#070709;--card:rgba(13,14,17,.4);--stat:rgba(13,14,17,.3);--surface:#16181c;--fg:#fafafa;--muted:#9b9ea5;--border:rgba(255,255,255,.08);--input:rgba(255,255,255,.12);--accent:#ff634e;--danger:#ff3535;--ok:#61c568;--warn:#e6ad00;--tab:rgba(255,255,255,.036)}
+:root[data-theme=light]{color-scheme:light;--bg:#ffffff;--card:#fafafa;--stat:#fafafa;--surface:#f0f1f3;--fg:#111216;--muted:#62666e;--border:rgba(0,0,0,.1);--input:rgba(0,0,0,.16);--accent:#e8492f;--danger:#d92020;--ok:#2f9a3a;--warn:#a87900;--tab:#ffffff}
+
+/* ── Base ── */
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+/* One column, at most 768px wide. Add to the top and bottom padding whatever your host draws over the page. */
+main{min-width:280px;max-width:768px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h2{margin:0;font-size:16px;font-weight:600}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section{display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.label{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.danger{color:var(--danger)}.dim{color:var(--muted)}
+[hidden]{display:none!important}
+
+/* ── Tabs: Activity / Usage ── */
+.tabs{display:inline-flex;align-self:flex-start;background:var(--surface);padding:3px;border-radius:8px;height:32px}
+.tabs button{padding:0 12px;border-radius:6px;font-weight:500;color:var(--muted);border:1px solid transparent}
+.tabs button[aria-selected=true]{background:var(--tab);border-color:var(--input);color:var(--fg)}
+
+/* ── Period switch: Today / 7 days ── */
+.seg{display:inline-flex;align-self:flex-start;border:1px solid var(--border);border-radius:6px;overflow:hidden;font-size:12px}
+.seg button{padding:6px 12px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg);font-weight:500}
+
+/* ── Totals: three cards ── */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{border:1px solid var(--border);border-radius:8px;background:var(--stat);padding:8px 12px}
+.stat b{display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.stat b.danger{color:var(--danger)}.stat b.warn{color:var(--warn)}
+.threat{font-size:11px;color:var(--muted);margin-top:-4px}
+
+/* ── Today's checks ── */
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:10px;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:10px 12px}
+.item svg{flex:none;width:16px;height:16px;margin-top:2px}
+.item .body{min-width:0;flex:1}
+.target{font-size:13px;line-height:1.3;word-break:break-all}
+.meta{font-size:11px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.meta i{font-style:normal;opacity:.4;margin:0 6px}
+.why{font-size:12px;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.chip{display:inline-block;border-radius:4px;background:var(--surface);padding:2px 6px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;margin-right:6px}
+
+/* ── Guidance to the web app, and the outlined button ── */
+.note{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.more{align-self:center;border:1px solid var(--input);border-radius:8px;padding:6px 12px;font-size:12px}
+.note .more{align-self:flex-start;display:inline-flex;align-items:center;gap:6px}
+.note .more svg{width:12px;height:12px}
+
+/* ── Empty, error and unavailable states ── */
+.box{border:1px dashed var(--input);border-radius:12px;padding:40px 16px;text-align:center}
+.box strong{display:block;font-weight:500}
+.box p{margin:4px 0 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.box .more{margin-top:12px}
+
+/* ── Loading ── */
+.skel{border-radius:6px;background:var(--surface);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+
+/* ── Credits ── */
+.credits{border:1px solid var(--border);border-radius:12px;background:var(--card);padding:12px 16px}
+.credits .value{font-weight:500;font-variant-numeric:tabular-nums;margin-top:2px}
+.bar{height:6px;border-radius:999px;background:var(--surface);margin-top:10px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--accent);border-radius:999px}
+
+/* ── Footer ── */
+footer{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);padding-top:12px;font-size:11px;color:var(--muted)}
+footer .left{display:inline-flex;align-items:center;gap:6px;min-width:0}
+footer a{font-size:12px;color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+footer a:hover{color:var(--fg);text-decoration:underline}
+footer svg{width:12px;height:12px}
+.icon-btn{display:inline-flex;padding:4px;border-radius:6px;color:var(--muted)}
+.icon-btn:hover{color:var(--fg)}
+.icon-btn[disabled]{opacity:.5;cursor:default}
+.icon-btn.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.skel,.icon-btn.busy svg{animation:none}}
+
+/* ── Only while the page shows the sample data below. It goes away with the sample. ── */
+.sample{border:1px dashed var(--input);border-radius:8px;padding:6px 12px;font-size:11px;color:var(--warn)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(function () {
+  "use strict";
+
+  // ── Settings ─────────────────────────────────────────────────────────────────
+  var CONFIG = {
+    // "dashboard": the full page, with the Activity and Usage tabs.
+    // "recent": the activity view alone, for a narrow panel.
+    view: "dashboard",
+    // "dark", "light", or "auto" to follow the system. Follow your host's theme when it has one.
+    theme: "dark",
+    // "en", "zh", or "auto" to follow the browser. Write to the user in their own language.
+    lang: "auto",
+    // Used until the tool has answered; after that the page uses the dashboardUrl of the answer.
+    dashboardUrl: "https://app.agentlooker.ai/dashboard",
+    // true: the footer shows when the data was read and a button that reads it again.
+    // Set it to false only when your host reads the data again every time the page is opened.
+    refresh: true
+  };
+
+  // ── Data: the one part to replace ────────────────────────────────────────────
+  //
+  // fetchSummary() returns a Promise of what the Agent Looker tool get_account_summary answered:
+  // the JSON part of the result (its structuredContent), unchanged. The tool takes no arguments.
+  //
+  //   - The summary (it has "today", "week", "todayChecks", "credits", "dashboardUrl"): the page shows it.
+  //   - An answer with a "code" ("tool_disabled", "rate_limited"): the page says so; pass it on unchanged.
+  //   - The call failed: reject the Promise. The page offers to try again.
+  //
+  // How the call is made is your host's part. Two common shapes:
+  //
+  //   The page can call tools itself:
+  //     function fetchSummary() { return host.callTool("get_account_summary", {}).then(r => r.structuredContent); }
+  //
+  //   Only the agent can call tools: the agent calls get_account_summary, writes the JSON into the
+  //   page together with the time of the call, and fetchSummary() returns it:
+  //     var SNAPSHOT = { fetchedAt: "2026-09-22T01:00:00.000Z", summary: { ...the JSON... } };
+  //     function fetchSummary() { return Promise.resolve(SNAPSHOT.summary); }
+  //   Then pass SNAPSHOT.fetchedAt to the page (see fetchedAt in load()), and make the refresh
+  //   button ask the agent for a new snapshot.
+  //
+  // Never ship the sample. A page that shows numbers the tool did not return is wrong, however
+  // good it looks. While the sample is in use the page says so at the top.
+  var fetchSummary = sampleSummary;
+
+  // ── Sample data and preview switches (reference only: delete with the sample) ──
+  //
+  //   ?theme=light|dark   ?lang=en|zh   ?view=recent   ?tab=usage   ?period=week
+  //   ?state=loading|empty|error|disabled|not_in_contract|rate_limited
+  //   ?credits=personal|member|owner|shared|unavailable
+  var PREVIEW = (function () {
+    var out = {};
+    try { new URLSearchParams(location.search).forEach(function (value, key) { out[key] = value; }); } catch (e) { /* no query */ }
+    return out;
+  })();
+  if (PREVIEW.theme) CONFIG.theme = PREVIEW.theme;
+  if (PREVIEW.lang) CONFIG.lang = PREVIEW.lang;
+  if (PREVIEW.view) CONFIG.view = PREVIEW.view;
+
+  function sampleSummary() {
+    var ago = function (minutes) { return new Date(Date.now() - minutes * 60000).toISOString(); };
+    var dashboard = "https://app.agentlooker.ai/dashboard";
+    var state = PREVIEW.state;
+    if (state === "loading") return new Promise(function () {});
+    if (state === "error") return Promise.reject(new Error("sample failure"));
+    if (state === "disabled") return Promise.resolve({
+      code: "tool_disabled", reason: "turned_off", tool: "get_account_summary", "switch": "get_account_summary",
+      message: "get_account_summary is turned off for Example Inc. Ask your admin (Amy) to turn it on in Settings > Tools: " + dashboard + "/settings/tools"
+    });
+    if (state === "not_in_contract") return Promise.resolve({
+      code: "tool_disabled", reason: "not_in_contract", tool: "get_account_summary", "switch": "get_account_summary",
+      message: "get_account_summary is not included in Example Inc.'s plan. Contact Agent Looker to add it."
+    });
+    if (state === "rate_limited") return Promise.resolve({
+      code: "rate_limited", retryAfterSeconds: 37, dashboardUrl: dashboard + "/settings/usage",
+      message: "Example Inc. has sent too many requests. Retry after 37 seconds."
+    });
+
+    var credits = {
+      personal: { scope: "personal", remaining: 940, monthlyLimit: 1000, usedThisMonth: 60, resetsAt: ago(-17280) },
+      member: { scope: "organization", remaining: 180, monthlyLimit: 500, usedThisMonth: 320, resetsAt: ago(-17280) },
+      owner: { scope: "organization", remaining: 84210, monthlyLimit: null, usedThisMonth: null, resetsAt: null },
+      shared: { scope: "organization", remaining: null, monthlyLimit: null, usedThisMonth: null, resetsAt: null },
+      unavailable: { scope: "personal", remaining: null, monthlyLimit: null, usedThisMonth: null, resetsAt: null }
+    }[PREVIEW.credits || "personal"];
+
+    if (state === "empty") return Promise.resolve({
+      today: { scanned: 0, blocked: 0, flagged: 0, topThreat: null },
+      week: { scanned: 41, blocked: 1, flagged: 0, topThreat: { detailCode: "url_phishing", count: 1 } },
+      todayChecks: { total: 0, shown: 0, items: [] },
+      credits: credits, dashboardUrl: dashboard
+    });
+
+    var items = [
+      { type: "url", timestamp: ago(5), verdict: "blocked", agent: "chatgpt", domain: "phish.example", detailCodes: ["url_phishing"] },
+      { type: "text", timestamp: ago(8), verdict: "blocked", agent: "chatgpt", domain: null, detailCodes: ["text_prompt_attack"] },
+      { type: "text", timestamp: ago(42), verdict: "flagged", agent: "claude_code", domain: null, detailCodes: ["text_prompt_attack"] }
+    ];
+    for (var i = 0; i < 7; i++) {
+      items.push({ type: "url", timestamp: ago(60 + i * 25), verdict: "safe", agent: i % 2 ? "codex" : "chatgpt", domain: "site-" + i + ".example", detailCodes: [] });
+    }
+    return Promise.resolve({
+      today: { scanned: 27, blocked: 2, flagged: 1, topThreat: { detailCode: "text_prompt_attack", count: 2 } },
+      week: { scanned: 176, blocked: 9, flagged: 3, topThreat: { detailCode: "url_phishing", count: 5 } },
+      todayChecks: { total: 27, shown: 10, items: items },
+      credits: credits, dashboardUrl: dashboard
+    });
+  }
+
+  // ── Text ─────────────────────────────────────────────────────────────────────
+  var STRINGS = {
+    en: {
+      activity: "Activity", usage: "Usage", recent: "Recent checks", today: "Today", week: "7 days",
+      scanned: "Scanned", blocked: "Blocked", flagged: "Flagged", topThreat: "Top threat: {name} ({count})",
+      emptyToday: "No checks today", emptyBody: "Checks your agents run through Agent Looker show up here.",
+      listTitle: "Today's checks",
+      partial: "Showing {shown} of {total} checks today. Blocked and flagged ones come first.",
+      detailNote: "Full URLs, checked content and older checks are in Agent Looker.", seeAll: "See all in Agent Looker",
+      errTitle: "Couldn't load activity", errUsage: "Couldn't load usage",
+      errBody: "Something went wrong on our side. Try again in a moment.", retry: "Try again",
+      offTitle: "Account summary is not available", rateTitle: "Too many requests",
+      rateBody: "Try again in {n} seconds.", openDashboard: "Open Agent Looker",
+      readOnly: "Read-only view", manage: "Manage in Agent Looker",
+      updated: "Updated {time}", refresh: "Refresh", refreshFailed: "Couldn't refresh",
+      orgCredits: "Org credits", plan: "Plan", yourUsage: "Your allowance", leftOf: "{left} of {total} left", left: "{left} credits left",
+      resets: "Resets {date}", sharedTitle: "Shared credits",
+      sharedBody: "You use your organization's credits. Its Owner and Admins can see the balance.",
+      noCredits: "Credits unavailable", noCreditsBody: "The balance could not be read just now.",
+      usageNote: "Usage per day and per member is in Agent Looker.", seeUsage: "See usage in Agent Looker",
+      sample: "Sample data. Replace fetchSummary() with a call to get_account_summary.",
+      now: "just now", min: "{n}m ago", hour: "{n}h ago", day: "{n}d ago", url: "URL", text: "Text check"
+    },
+    zh: {
+      activity: "紀錄", usage: "用量", recent: "最近的檢查", today: "今天", week: "近 7 天",
+      scanned: "已掃描", blocked: "已封鎖", flagged: "已標記", topThreat: "主要威脅：{name}（{count}）",
+      emptyToday: "今天還沒有檢查", emptyBody: "你的 Agent 透過 Agent Looker 執行的檢查會顯示在這裡。",
+      listTitle: "今天的檢查",
+      partial: "顯示今天 {total} 筆檢查中的 {shown} 筆，已封鎖與已標記的排在前面。",
+      detailNote: "完整網址、檢查內容與更早的紀錄請到 Agent Looker 查看。", seeAll: "到 Agent Looker 查看全部",
+      errTitle: "無法載入紀錄", errUsage: "無法載入用量",
+      errBody: "我們這邊發生問題，請稍後再試。", retry: "重試",
+      offTitle: "目前無法顯示帳號摘要", rateTitle: "請求次數過多",
+      rateBody: "請在 {n} 秒後再試。", openDashboard: "開啟 Agent Looker",
+      readOnly: "唯讀檢視", manage: "到 Agent Looker 管理",
+      updated: "{time}更新", refresh: "重新整理", refreshFailed: "無法重新整理",
+      orgCredits: "組織點數", plan: "方案", yourUsage: "你的額度", leftOf: "剩餘 {left} / {total}", left: "剩餘 {left} 點",
+      resets: "{date} 重置", sharedTitle: "共用點數",
+      sharedBody: "你使用的是組織的點數，餘額由組織的擁有者與管理員查看。",
+      noCredits: "無法顯示點數", noCreditsBody: "目前讀不到餘額。",
+      usageNote: "每日用量與成員用量請到 Agent Looker 查看。", seeUsage: "到 Agent Looker 查看用量",
+      sample: "範例資料。請把 fetchSummary() 換成呼叫 get_account_summary。",
+      now: "剛剛", min: "{n} 分鐘前", hour: "{n} 小時前", day: "{n} 天前", url: "URL", text: "文字檢查"
+    }
+  };
+  var root = document.documentElement;
+  var app = document.getElementById("app");
+  var lang = CONFIG.lang === "zh" || (CONFIG.lang === "auto" && String(navigator.language || "").toLowerCase().indexOf("zh") === 0) ? "zh" : "en";
+  root.lang = lang === "zh" ? "zh-Hant" : "en";
+  var theme = CONFIG.theme;
+  if (theme === "auto") theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  root.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+  root.setAttribute("data-view", CONFIG.view === "recent" ? "recent" : "dashboard");
+
+  function t(key, vars) {
+    var s = STRINGS[lang][key] || STRINGS.en[key] || key;
+    if (vars) for (var k in vars) s = s.replace("{" + k + "}", vars[k]);
+    return s;
+  }
+
+  // ── Icons: the same drawings as the files in icons/ ──────────────────────────
+  var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var SHIELD = '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>';
+  var ICONS = {
+    safe: SVG + SHIELD + '<path d="m9 12 2 2 4-4"/></svg>',
+    flagged: SVG + SHIELD + '<path d="M12 8v4"/><path d="M12 16h.01"/></svg>',
+    blocked: SVG + SHIELD + '<path d="m14.5 9.5-5 5"/><path d="m9.5 9.5 5 5"/></svg>',
+    unknown: SVG + SHIELD + '<path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>',
+    link: SVG + '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+    refresh: SVG + '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>'
+  };
+  var VERDICT_CLASS = { safe: "ok", flagged: "warn", blocked: "danger", unknown: "dim" };
+
+  // ── Small DOM helpers ────────────────────────────────────────────────────────
+  // Everything that comes from the tool (domains, agent names, messages) is written with
+  // textContent. innerHTML only ever receives the fixed icon strings above.
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function icon(name, cls) {
+    var span = el("span", cls);
+    span.style.display = "contents";
+    span.innerHTML = ICONS[name];
+    return span;
+  }
+  function num(n) { return Number(n || 0).toLocaleString("en-US"); }
+  function relative(iso) {
+    var minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (!(minutes >= 1)) return t("now");
+    if (minutes < 60) return t("min", { n: minutes });
+    if (minutes < 1440) return t("hour", { n: Math.floor(minutes / 60) });
+    return t("day", { n: Math.floor(minutes / 1440) });
+  }
+  function humanize(code) {
+    var s = String(code).replace(/_/g, " ").toLowerCase();
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  // Only http(s) links are opened, in a new tab. Use your host's own way to open a link when it has one.
+  function openLink(url) {
+    if (/^https?:\/\//i.test(String(url))) window.open(url, "_blank", "noopener,noreferrer");
+  }
+  function linkButton(label, url) {
+    var button = el("button", "more");
+    button.type = "button";
+    button.appendChild(document.createTextNode(label));
+    button.appendChild(icon("link"));
+    button.addEventListener("click", function () { openLink(url); });
+    return button;
+  }
+  /** A line of guidance with a button that opens the web app. */
+  function guide(lines, label, url) {
+    var node = el("div", "note");
+    lines.forEach(function (line) { if (line) node.appendChild(el("span", null, line)); });
+    node.appendChild(linkButton(label, url));
+    return node;
+  }
+  function box(title, body, retry) {
+    var node = el("div", "box");
+    node.appendChild(el("strong", null, title));
+    if (body) node.appendChild(el("p", null, body));
+    if (retry) {
+      var button = el("button", "more", t("retry"));
+      button.type = "button";
+      button.addEventListener("click", retry);
+      node.appendChild(button);
+    }
+    return node;
+  }
+  function skeleton(heights) {
+    var wrap = el("div");
+    wrap.style.display = "flex";
+    wrap.style.flexDirection = "column";
+    wrap.style.gap = "8px";
+    heights.forEach(function (h) {
+      var block = el("div", "skel");
+      block.style.height = h + "px";
+      wrap.appendChild(block);
+    });
+    return wrap;
+  }
+
+  // ── State ────────────────────────────────────────────────────────────────────
+  // status: loading | ready | refused (the tool answered with a code) | error.
+  // period: which totals the activity view shows; the list below them is always today's.
+  // A refresh that fails keeps the data it had: stale is true and the footer says so.
+  var state = {
+    tab: PREVIEW.tab === "usage" ? "usage" : "activity",
+    period: PREVIEW.period === "week" ? "week" : "today",
+    summary: { status: "loading", data: null, refusal: null, fetchedAt: null, busy: false, stale: false }
+  };
+
+  function load() {
+    var s = state.summary;
+    if (s.busy) return;
+    s.busy = true;
+    if (!s.data) s.status = "loading";
+    render();
+    fetchSummary().then(function (out) {
+      s.busy = false;
+      if (out && out.today && out.week && out.todayChecks) {
+        s.data = out;
+        s.refusal = null;
+        s.status = "ready";
+        s.stale = false;
+        // When the agent embedded a snapshot, use the time of its call here instead.
+        s.fetchedAt = new Date().toISOString();
+      } else if (out && typeof out.code === "string") {
+        s.data = null;
+        s.refusal = out;
+        s.status = "refused";
+      } else {
+        throw new Error("not a summary");
+      }
+      render();
+    }).catch(function () {
+      s.busy = false;
+      if (s.data) s.stale = true;
+      else s.status = "error";
+      render();
+    });
+  }
+
+  function dashboardUrl() {
+    var d = state.summary.data;
+    return (d && d.dashboardUrl) || CONFIG.dashboardUrl;
+  }
+
+  // ── Views ────────────────────────────────────────────────────────────────────
+  /** What both tabs show while there is no summary. Returns false when there is one. */
+  function withoutSummary(section, errorTitle, heights) {
+    var s = state.summary;
+    if (s.status === "ready") return false;
+    if (s.status === "loading") {
+      section.appendChild(skeleton(heights));
+    } else if (s.status === "refused") {
+      // The tool's own message says who to ask, where to change the setting, or how long to wait.
+      var r = s.refusal;
+      if (r.code === "rate_limited") {
+        var wait = Number(r.retryAfterSeconds) > 0 ? t("rateBody", { n: num(r.retryAfterSeconds) }) : r.message;
+        section.appendChild(box(t("rateTitle"), wait, load));
+      } else {
+        section.appendChild(box(t("offTitle"), r.message || null));
+      }
+      section.appendChild(guide([], t("openDashboard"), r.dashboardUrl || CONFIG.dashboardUrl));
+    } else {
+      section.appendChild(box(errorTitle, t("errBody"), load));
+    }
+    return true;
+  }
+
+  // A check as get_account_summary gives it: the domain of a URL, nothing of a text.
+  // The domain is text, never a link: a blocked domain must not be one click away.
+  function checkItem(e) {
+    var li = el("li", "item");
+    var verdict = ICONS[e.verdict] && VERDICT_CLASS[e.verdict] ? e.verdict : "unknown";
+    li.appendChild(icon(verdict, VERDICT_CLASS[verdict]));
+    var body = el("div", "body");
+    body.appendChild(el("div", "target mono", e.domain || (e.type === "url" ? t("url") : t("text"))));
+    var meta = el("div", "meta");
+    if (e.agent) { meta.appendChild(el("span", "mono", e.agent)); meta.appendChild(el("i", null, "·")); }
+    meta.appendChild(el("span", null, e.type === "url" ? t("url") : t("text")));
+    meta.appendChild(el("i", null, "·"));
+    meta.appendChild(el("span", null, relative(e.timestamp)));
+    body.appendChild(meta);
+    var code = e.detailCodes && e.detailCodes[0];
+    if ((verdict === "flagged" || verdict === "blocked") && code) {
+      var why = el("div", "why");
+      why.appendChild(el("span", "chip mono", humanize(code)));
+      body.appendChild(why);
+    }
+    li.appendChild(body);
+    return li;
+  }
+
+  // Blocked is red and flagged is amber only above zero; a zero stays neutral.
+  function stat(label, value, cls) {
+    var card = el("div", "stat");
+    card.appendChild(el("span", "label", label));
+    card.appendChild(el("b", value > 0 && cls ? cls : null, num(value)));
+    return card;
+  }
+
+  /** Today / 7 days: one set of totals at a time. Switching does not read the data again. */
+  function periodSwitch() {
+    var seg = el("div", "seg");
+    [["today", t("today")], ["week", t("week")]].forEach(function (option) {
+      var button = el("button", null, option[1]);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(state.period === option[0]));
+      button.addEventListener("click", function () {
+        if (state.period === option[0]) return;
+        state.period = option[0];
+        render();
+      });
+      seg.appendChild(button);
+    });
+    return seg;
+  }
+
+  function totals(section, p) {
+    var stats = el("div", "stats");
+    stats.appendChild(stat(t("scanned"), p.scanned));
+    stats.appendChild(stat(t("blocked"), p.blocked, "danger"));
+    stats.appendChild(stat(t("flagged"), p.flagged, "warn"));
+    section.appendChild(stats);
+    if (p.topThreat) section.appendChild(el("div", "threat", t("topThreat", { name: humanize(p.topThreat.detailCode), count: num(p.topThreat.count) })));
+  }
+
+  function activityView() {
+    var section = el("section");
+    var top = el("div", "head");
+    top.appendChild(el("h2", null, CONFIG.view === "recent" ? t("recent") : t("activity")));
+    top.appendChild(periodSwitch());
+    section.appendChild(top);
+    if (withoutSummary(section, t("errTitle"), [56, 64, 64, 64])) return section;
+
+    var d = state.summary.data;
+    totals(section, state.period === "week" ? d.week : d.today);
+
+    var checks = d.todayChecks;
+    var head = el("div", "head");
+    head.appendChild(el("h2", null, t("listTitle")));
+    section.appendChild(head);
+    if (checks.items.length === 0) {
+      section.appendChild(box(t("emptyToday"), t("emptyBody")));
+    } else {
+      var list = el("ul");
+      checks.items.forEach(function (e) { list.appendChild(checkItem(e)); });
+      section.appendChild(list);
+    }
+    section.appendChild(guide(
+      [checks.total > checks.shown ? t("partial", { shown: num(checks.shown), total: num(checks.total) }) : null, t("detailNote")],
+      t("seeAll"), dashboardUrl()
+    ));
+    return section;
+  }
+
+  function creditsCard(label, valueText, used, total, note) {
+    var card = el("div", "credits");
+    card.appendChild(el("span", "label", label));
+    card.appendChild(el("div", "value", valueText));
+    if (total > 0) {
+      var bar = el("div", "bar");
+      var fill = el("span");
+      fill.style.width = Math.min(100, Math.round((used / total) * 100)) + "%";
+      bar.appendChild(fill);
+      card.appendChild(bar);
+    }
+    if (note) card.appendChild(el("div", "meta", note));
+    return card;
+  }
+
+  // The four cases of "credits" in get_account_summary.
+  function usageView() {
+    var section = el("section");
+    section.appendChild(el("h2", null, t("usage")));
+    if (withoutSummary(section, t("errUsage"), [80])) return section;
+
+    var c = state.summary.data.credits || {};
+    var resets = c.resetsAt ? t("resets", { date: new Date(c.resetsAt).toLocaleDateString(lang === "zh" ? "zh-TW" : "en-US", { month: "short", day: "numeric" }) }) : null;
+
+    if (typeof c.remaining === "number" && typeof c.monthlyLimit === "number") {
+      // A personal account, or a member with a monthly limit of their own: the bar is what was used.
+      var used = typeof c.usedThisMonth === "number" ? c.usedThisMonth : c.monthlyLimit - c.remaining;
+      section.appendChild(creditsCard(
+        c.scope === "organization" ? t("yourUsage") : t("plan"),
+        t("leftOf", { left: num(c.remaining), total: num(c.monthlyLimit) }), used, c.monthlyLimit, resets
+      ));
+    } else if (typeof c.remaining === "number") {
+      // An Owner or Admin: the organization's balance, which has no monthly limit and no bar.
+      section.appendChild(creditsCard(t("orgCredits"), t("left", { left: num(c.remaining) }), 0, 0, null));
+    } else if (c.scope === "organization") {
+      section.appendChild(box(t("sharedTitle"), t("sharedBody")));
+    } else {
+      section.appendChild(box(t("noCredits"), t("noCreditsBody")));
+    }
+    section.appendChild(guide([t("usageNote")], t("seeUsage"), dashboardUrl() + "/settings/usage"));
+    return section;
+  }
+
+  function footer() {
+    var s = state.summary;
+    var node = el("footer");
+    var left = el("span", "left");
+    var words = [t("readOnly")];
+    if (CONFIG.refresh && s.fetchedAt) {
+      if (s.stale) words.push(t("refreshFailed"));
+      words.push(t("updated", { time: relative(s.fetchedAt) }));
+    }
+    left.appendChild(el("span", s.stale ? "warn" : null, words.join(" · ")));
+    if (CONFIG.refresh) {
+      var button = el("button", "icon-btn" + (s.busy ? " busy" : ""));
+      button.type = "button";
+      button.title = t("refresh");
+      button.setAttribute("aria-label", t("refresh"));
+      button.disabled = s.busy;
+      button.appendChild(icon("refresh"));
+      button.addEventListener("click", load);
+      left.appendChild(button);
+    }
+    node.appendChild(left);
+
+    var link = el("a");
+    link.href = dashboardUrl();
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.appendChild(document.createTextNode(t("manage")));
+    link.appendChild(icon("link"));
+    node.appendChild(link);
+    return node;
+  }
+
+  function render() {
+    app.textContent = "";
+    if (fetchSummary === sampleSummary) app.appendChild(el("div", "sample", t("sample")));
+    if (CONFIG.view !== "recent") {
+      var tabs = el("div", "tabs");
+      tabs.setAttribute("role", "tablist");
+      [["activity", t("activity")], ["usage", t("usage")]].forEach(function (option) {
+        var button = el("button", null, option[1]);
+        button.type = "button";
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-selected", String(state.tab === option[0]));
+        button.addEventListener("click", function () {
+          if (state.tab === option[0]) return;
+          state.tab = option[0];
+          render();
+        });
+        tabs.appendChild(button);
+      });
+      app.appendChild(tabs);
+    }
+    app.appendChild(CONFIG.view !== "recent" && state.tab === "usage" ? usageView() : activityView());
+    app.appendChild(footer());
+  }
+
+  // ── Start ────────────────────────────────────────────────────────────────────
+  // The data is read once when the page opens and again when the user asks. The minute timer
+  // only redraws the "5m ago" texts; it does not call the tool.
+  load();
+  setInterval(function () { if (!state.summary.busy) render(); }, 60000);
+})();
+</script>
+</body>
+</html>
