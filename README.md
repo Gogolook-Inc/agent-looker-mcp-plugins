@@ -39,7 +39,7 @@ Please install the Agent Looker plugin for the agent you are running in.
 Read https://github.com/Gogolook-Inc/agent-looker-mcp-plugins/blob/production/AGENT_INSTALL.md and follow it. It is written for you: it says which plugin fits this agent, which steps you can run yourself, and which ones need me.
 ```
 
-The same prompt works in an agent that has no plugin here yet, such as Muse. The guide tells such an agent how to set Agent Looker up with its own features: a connector for the MCP server, skills, and standing instructions. An agent without hooks is only told to run the checks; nothing blocks a fetch it did not check first.
+The same prompt works in an agent that has no plugin here yet, such as Muse. The guide tells such an agent how to set Agent Looker up with its own features: a connector for the MCP server, skills, and standing instructions. In Muse it also builds a Space with your account summary, from the reference in [`shared/dashboard/`](shared/dashboard/README.md). An agent without hooks is only told to run the checks; nothing blocks a fetch it did not check first.
 
 ## Environments
 
@@ -80,6 +80,7 @@ shared/                           # single source for everything the platforms h
   skills/<name>/SKILL.claude.md   #   Claude variant of the same skill (Claude Code, Claude Cowork)
   rules/claude.md                 #   the security rules injected on Claude
   rules/agent-plugins.md          #   the same rules worded for Agent Plugins hosts
+  dashboard/                      #   reference page, icons and rules for a host that builds its own account dashboard
 plugins/<platform>/               # what a platform installs: its own code plus generated copies
 scripts/sync.mjs                  # shared/ + ENVIRONMENT -> plugins/
 scripts/package-chatgpt.mjs       # plugins/chatgpt/ (ChatGPT Web) -> dist/*.zip for the ChatGPT plugin directory
@@ -87,6 +88,12 @@ scripts/package-chatgpt.mjs       # plugins/chatgpt/ (ChatGPT Web) -> dist/*.zip
 ```
 
 Each platform installs only its own `plugins/<platform>/` directory, so a plugin cannot read `shared/` at runtime. The shared files are therefore copied into each plugin and committed.
+
+## Account dashboard reference
+
+[`shared/dashboard/`](shared/dashboard/README.md) holds the account dashboard that Agent Looker shows inside ChatGPT, as one self-contained [`reference.html`](shared/dashboard/reference.html) with its icons and a description of what to keep. An agent whose host can show a page of its own (a Muse Space, a canvas, an artifact) builds its version from it and fills it with live data from `get_account_summary`. Open `reference.html` in a browser to see it; it runs on sample data and says so.
+
+When the ChatGPT page changes in the backend (`src/mcp/apps/widget.ts`), update `reference.html` and the README next to it in the same way. Nothing copies it for you, and `scripts/sync.mjs` does not touch this folder.
 
 ## Changing something
 
