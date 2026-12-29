@@ -22,6 +22,7 @@
 | `check-text-safety` | `check_text_safety` |
 | `report-risk-url` | `report_risk_url` |
 | `report-risk-text` | `report_risk_text` |
+| `account-summary` | `get_account_summary` |
 
 **System prompt 區段** 把 Agent Looker 安全規則固定寫進每個新 session。
 
@@ -60,6 +61,7 @@ hook 會替你執行檢查，所以不用你或模型開口就會消耗點數：
 - **`check_url_safety` 關閉**：`pre_tool_call` 直接放行 `web_extract` 與 `browser_navigate`，即使開了 `fail_closed` 也一樣。Agent Looker 連不上、回錯誤、點數用完或被限流時，仍照 `fail_closed` 處理（見下方）。
 - **`check_text_safety` 關閉**：`transform_tool_result` 不加任何警告，結果不會被掃描。
 - **回報關閉**：`report_risk_url` 與 `report_risk_text` 共用一個開關，模型會告訴你這次無法回報。
+- **帳號摘要關閉**：`get_account_summary` 有自己的開關，模型會告訴你目前無法提供摘要；檢查與回報不受影響。
 
 不會因為這個開關而擋下任何操作，也不會把內容說成不安全。同一個 session 第一次遇到時，工具結果最前面會多一段 `[AGENT LOOKER]` 說明，告訴模型這項檢查已關閉，並附上 Agent Looker 要轉告你的訊息（該找誰，或去哪裡重新開啟）；log 也會記一行。hook 每次仍會詢問，所以重新開啟後一分鐘內生效，不需要重啟。
 
@@ -208,7 +210,7 @@ hooks.py             # pre_tool_call、transform_tool_result、on_session_start
 cli.py               # hermes agent-looker ...
 commands.py          # /agent-looker ...
 context/rules.md     # system prompt 區段文字
-skills/*/SKILL.md    # 四個 Agent Looker skills
+skills/*/SKILL.md    # 五個 Agent Looker skills
 ```
 
 ## 授權
