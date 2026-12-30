@@ -41,6 +41,15 @@ section{display:flex;flex-direction:column;gap:12px}
 .tabs button{padding:0 12px;border-radius:6px;font-weight:500;color:var(--muted);border:1px solid transparent}
 .tabs button[aria-selected=true]{background:var(--tab);border-color:var(--input);color:var(--fg)}
 
+/* ── Top row: the tabs on the left; when the data was read and the Refresh button on the right ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.sync{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sync .more{display:inline-flex;align-items:center;gap:6px;align-self:auto;color:var(--fg);white-space:nowrap}
+.sync .more svg{width:12px;height:12px}
+.sync .more[disabled]{opacity:.6;cursor:default}
+.sync .busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 /* ── Period switch: Today / 7 days ── */
 .seg{display:inline-flex;align-self:flex-start;border:1px solid var(--border);border-radius:6px;overflow:hidden;font-size:12px}
 .seg button{padding:6px 12px;color:var(--muted)}
@@ -88,16 +97,10 @@ ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px
 
 /* ── Footer ── */
 footer{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);padding-top:12px;font-size:11px;color:var(--muted)}
-footer .left{display:inline-flex;align-items:center;gap:6px;min-width:0}
 footer a{font-size:12px;color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 footer a:hover{color:var(--fg);text-decoration:underline}
 footer svg{width:12px;height:12px}
-.icon-btn{display:inline-flex;padding:4px;border-radius:6px;color:var(--muted)}
-.icon-btn:hover{color:var(--fg)}
-.icon-btn[disabled]{opacity:.5;cursor:default}
-.icon-btn.busy svg{animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.skel,.icon-btn.busy svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.skel,.sync .busy svg{animation:none}}
 
 /* ── Only while the page shows the sample data below. It goes away with the sample. ── */
 .sample{border:1px dashed var(--input);border-radius:8px;padding:6px 12px;font-size:11px;color:var(--warn)}
@@ -116,11 +119,12 @@ footer svg{width:12px;height:12px}
     view: "dashboard",
     // "dark", "light", or "auto" to follow the system. Follow your host's theme when it has one.
     theme: "dark",
-    // "en", "zh", or "auto" to follow the browser. Write to the user in their own language.
+    // "en" or "zh" (Traditional Chinese): set it to the language your user writes to you in.
+    // "auto" follows the browser, which is a guess: use it only when you cannot know.
     lang: "auto",
     // Used until the tool has answered; after that the page uses the dashboardUrl of the answer.
     dashboardUrl: "https://app.agentlooker.ai/dashboard",
-    // true: the footer shows when the data was read and a button that reads it again.
+    // true: the top row shows when the data was read and a Refresh button that reads it again.
     // Set it to false only when your host reads the data again every time the page is opened.
     refresh: true
   };
@@ -139,12 +143,18 @@ footer svg{width:12px;height:12px}
   //   The page can call tools itself:
   //     function fetchSummary() { return host.callTool("get_account_summary", {}).then(r => r.structuredContent); }
   //
-  //   Only the agent can call tools: the agent calls get_account_summary, writes the JSON into the
-  //   page together with the time of the call, and fetchSummary() returns it:
-  //     var SNAPSHOT = { fetchedAt: "2026-09-22T01:00:00.000Z", summary: { ...the JSON... } };
-  //     function fetchSummary() { return Promise.resolve(SNAPSHOT.summary); }
-  //   Then pass SNAPSHOT.fetchedAt to the page (see fetchedAt in load()), and make the refresh
-  //   button ask the agent for a new snapshot.
+  //   Only the agent can call tools (a Muse Space, for one): the page shows a stored snapshot.
+  //   The agent calls get_account_summary and stores the JSON with the time of that call:
+  //     { fetchedAt: "2026-09-22T01:00:00.000Z", summary: { ...the JSON... } }
+  //   fetchSummary() asks the agent for a new snapshot, waits until the agent is done, and
+  //   returns the stored snapshot in that shape. The page takes "Updated" from fetchedAt, and
+  //   when a refresh comes back with a fetchedAt that did not move, it says the refresh failed.
+  //
+  //   The request to the agent must be different every time: put a new id in it.
+  //     var message = "Refresh the Agent Looker snapshot: call get_account_summary and store " +
+  //       "the result with the time of the call. [request_id: " + Date.now() + "-" + Math.random().toString(36).slice(2) + "]";
+  //   A host can treat a request with the same text as one it already finished and not run it
+  //   again: the button spins, nothing fails, and the numbers never change. README.md has the rest.
   //
   // Never ship the sample. A page that shows numbers the tool did not return is wrong, however
   // good it looks. While the sample is in use the page says so at the top.
@@ -153,7 +163,7 @@ footer svg{width:12px;height:12px}
   // ── Sample data and preview switches (reference only: delete with the sample) ──
   //
   //   ?theme=light|dark   ?lang=en|zh   ?view=recent   ?tab=usage   ?period=week
-  //   ?state=loading|empty|error|disabled|not_in_contract|rate_limited
+  //   ?state=loading|empty|error|disabled|not_in_contract|rate_limited|stuck
   //   ?credits=personal|member|owner|shared|unavailable
   var PREVIEW = (function () {
     var out = {};
@@ -164,7 +174,17 @@ footer svg{width:12px;height:12px}
   if (PREVIEW.lang) CONFIG.lang = PREVIEW.lang;
   if (PREVIEW.view) CONFIG.view = PREVIEW.view;
 
+  var sampleCalls = 0;
   function sampleSummary() {
+    sampleCalls += 1;
+    var first = sampleCalls === 1;
+    return sampleAnswer().then(function (out) {
+      // ?state=stuck: a stored snapshot whose time never moves, as when a refresh did not run.
+      if (PREVIEW.state === "stuck") out = { fetchedAt: "2026-09-22T01:00:00.000Z", summary: out };
+      return first ? out : new Promise(function (resolve) { setTimeout(function () { resolve(out); }, 1200); });
+    });
+  }
+  function sampleAnswer() {
     var ago = function (minutes) { return new Date(Date.now() - minutes * 60000).toISOString(); };
     var dashboard = "https://app.agentlooker.ai/dashboard";
     var state = PREVIEW.state;
@@ -228,7 +248,7 @@ footer svg{width:12px;height:12px}
       offTitle: "Account summary is not available", rateTitle: "Too many requests",
       rateBody: "Try again in {n} seconds.", openDashboard: "Open Agent Looker",
       readOnly: "Read-only view", manage: "Manage in Agent Looker",
-      updated: "Updated {time}", refresh: "Refresh", refreshFailed: "Couldn't refresh",
+      updated: "Updated {time}", refresh: "Refresh", refreshing: "Refreshing…", refreshFailed: "Couldn't refresh",
       orgCredits: "Org credits", plan: "Plan", yourUsage: "Your allowance", leftOf: "{left} of {total} left", left: "{left} credits left",
       resets: "Resets {date}", sharedTitle: "Shared credits",
       sharedBody: "You use your organization's credits. Its Owner and Admins can see the balance.",
@@ -249,7 +269,7 @@ footer svg{width:12px;height:12px}
       offTitle: "目前無法顯示帳號摘要", rateTitle: "請求次數過多",
       rateBody: "請在 {n} 秒後再試。", openDashboard: "開啟 Agent Looker",
       readOnly: "唯讀檢視", manage: "到 Agent Looker 管理",
-      updated: "{time}更新", refresh: "重新整理", refreshFailed: "無法重新整理",
+      updated: "{time}更新", refresh: "重新整理", refreshing: "重新整理中…", refreshFailed: "無法重新整理",
       orgCredits: "組織點數", plan: "方案", yourUsage: "你的額度", leftOf: "剩餘 {left} / {total}", left: "剩餘 {left} 點",
       resets: "{date} 重置", sharedTitle: "共用點數",
       sharedBody: "你使用的是組織的點數，餘額由組織的擁有者與管理員查看。",
@@ -376,13 +396,19 @@ footer svg{width:12px;height:12px}
     render();
     fetchSummary().then(function (out) {
       s.busy = false;
+      // A stored snapshot comes as { fetchedAt, summary }; a direct call comes as the JSON itself.
+      var fetchedAt = null;
+      if (out && out.summary && out.fetchedAt) { fetchedAt = String(out.fetchedAt); out = out.summary; }
+      // A refresh that returns the snapshot it already had did not run: say so, keep the data.
+      if (fetchedAt && s.fetchedAt && !(new Date(fetchedAt).getTime() > new Date(s.fetchedAt).getTime())) {
+        throw new Error("the snapshot did not change");
+      }
       if (out && out.today && out.week && out.todayChecks) {
         s.data = out;
         s.refusal = null;
         s.status = "ready";
         s.stale = false;
-        // When the agent embedded a snapshot, use the time of its call here instead.
-        s.fetchedAt = new Date().toISOString();
+        s.fetchedAt = fetchedAt || new Date().toISOString();
       } else if (out && typeof out.code === "string") {
         s.data = null;
         s.refusal = out;
@@ -557,28 +583,27 @@ footer svg{width:12px;height:12px}
     return section;
   }
 
-  function footer() {
+  /** When the data was read, and the Refresh button. Top right, where it is seen first. */
+  function syncControl() {
     var s = state.summary;
-    var node = el("footer");
-    var left = el("span", "left");
-    var words = [t("readOnly")];
-    if (CONFIG.refresh && s.fetchedAt) {
-      if (s.stale) words.push(t("refreshFailed"));
-      words.push(t("updated", { time: relative(s.fetchedAt) }));
+    var node = el("div", "sync");
+    if (s.fetchedAt) {
+      var words = s.stale ? [t("refreshFailed"), t("updated", { time: relative(s.fetchedAt) })] : [t("updated", { time: relative(s.fetchedAt) })];
+      node.appendChild(el("span", s.stale ? "warn" : null, words.join(" · ")));
     }
-    left.appendChild(el("span", s.stale ? "warn" : null, words.join(" · ")));
-    if (CONFIG.refresh) {
-      var button = el("button", "icon-btn" + (s.busy ? " busy" : ""));
-      button.type = "button";
-      button.title = t("refresh");
-      button.setAttribute("aria-label", t("refresh"));
-      button.disabled = s.busy;
-      button.appendChild(icon("refresh"));
-      button.addEventListener("click", load);
-      left.appendChild(button);
-    }
-    node.appendChild(left);
+    var button = el("button", "more" + (s.busy ? " busy" : ""));
+    button.type = "button";
+    button.disabled = s.busy;
+    button.appendChild(icon("refresh"));
+    button.appendChild(document.createTextNode(s.busy ? t("refreshing") : t("refresh")));
+    button.addEventListener("click", load);
+    node.appendChild(button);
+    return node;
+  }
 
+  function footer() {
+    var node = el("footer");
+    node.appendChild(el("span", null, t("readOnly")));
     var link = el("a");
     link.href = dashboardUrl();
     link.target = "_blank";
@@ -592,6 +617,7 @@ footer svg{width:12px;height:12px}
   function render() {
     app.textContent = "";
     if (fetchSummary === sampleSummary) app.appendChild(el("div", "sample", t("sample")));
+    var topbar = el("div", "topbar");
     if (CONFIG.view !== "recent") {
       var tabs = el("div", "tabs");
       tabs.setAttribute("role", "tablist");
@@ -607,8 +633,10 @@ footer svg{width:12px;height:12px}
         });
         tabs.appendChild(button);
       });
-      app.appendChild(tabs);
+      topbar.appendChild(tabs);
     }
+    if (CONFIG.refresh) topbar.appendChild(syncControl());
+    if (topbar.childNodes.length) app.appendChild(topbar);
     app.appendChild(CONFIG.view !== "recent" && state.tab === "usage" ? usageView() : activityView());
     app.appendChild(footer());
   }
