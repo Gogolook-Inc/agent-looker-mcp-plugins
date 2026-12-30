@@ -282,8 +282,18 @@ Read both files in full before you build. They are the design, and you must foll
 - Do not design the Space yourself. A Space that Muse lays out on its own (other colours, a table for the checks, words in place of the verdict icons, a refresh button somewhere else) is not this step done, however good it looks. Start from `reference.html` and keep its layout, colours, type, icons, wording and states.
 - Replace only the data: the reference runs on sample data and says so in a strip at the top. Make the Space read `get_account_summary` through the `agent-looker` connector, and remove the sample. Never show a number the tool did not return.
 - Show only what the reference shows. No charts, no other tools, no extra sections. A domain in the list is text, never a link.
-- Keep the refresh button and the "Updated" time in the footer (`CONFIG.refresh` stays `true`): a Space is not read again every time it is opened. If you also set a scheduled refresh, once a day is enough. Every call counts against the account's rate limit.
-- Use the language the user writes in. The reference has English and Traditional Chinese.
+- Keep the "Updated" time and the **Refresh** button in the top row, as the reference has them: the icon and the word, top right (`CONFIG.refresh` stays `true`). A Space is not read again every time it is opened. If you also set a scheduled refresh, once a day is enough. Every call counts against the account's rate limit.
+- Set the language yourself: `CONFIG.lang` is `"zh"` for a user who writes to you in Traditional Chinese and `"en"` for one who writes in English. Do not leave it on `"auto"`. The reference has both sets of strings; use them as they are, one language at a time. "Language" in the reference's `README.md` has the rest.
+
+A Space cannot call a connector tool itself. It shows a snapshot: on refresh it starts a background task, the task calls `get_account_summary` and stores the answer, and the Space draws what was stored. This is where a Space built by Muse has gone wrong before, so do all of the following:
+
+- **Put a new request id in every refresh message**: a timestamp in milliseconds or a UUID, made fresh each time, for the Refresh button and for the scheduled refresh alike. Muse treats a task message with the same text as one it already finished and settles it without running it. The button spins, no error appears, and the numbers stay at the first snapshot for good.
+- **Store the time of the tool call with the snapshot** (`fetchedAt`) and show that time as "Updated". The time of the click is not the time of the data.
+- **Keep the reference's check on that time**: when a refresh comes back and `fetchedAt` has not moved, the Space says "Couldn't refresh" and keeps the old data.
+- **Verify by refreshing twice.** Press Refresh, see the "Updated" time move; press it again, see it move again. The first read working proves nothing: the second refresh is the one that fails when the message repeats. Check the scheduled refresh the same way.
+- **Tell the user what to expect**: a refresh takes roughly 8 to 25 seconds, because a task has to start, and the Space shows the numbers as of the "Updated" time, not live.
+
+"When the page shows a snapshot" in the reference's `README.md` has the same points with an example of the message.
 
 When the Space is built, go through "Before you say it is done" in the reference's `README.md`, and tell the user the numbers you fetched so they can compare them with the Space. If the user later asks you to change the Space, change what they ask for and keep the rest as the reference has it.
 
@@ -382,7 +392,7 @@ When the tools do not show up:
 | ChatGPT Desktop Codex | The plugin is listed under **Plugins → Personal** and its connector is signed in |
 | ChatGPT Web | The plugin is installed from the plugin directory and its connector is signed in. A ZIP the user uploaded themselves has no MCP server: remove it and follow [ChatGPT Web](#chatgpt-web) |
 | Hermes Agent | `hermes agent-looker status`, or `/agent-looker status` in a session, names the right endpoint and a valid token; the session was started after the sign-in. If it still fails, restart Hermes |
-| Muse | The `agent-looker` connector is connected and offers its tools (`check_url_safety`, `check_text_safety`, `report_risk_url`, `report_risk_text`, `get_account_summary`), the five skills are listed among the custom skills, and the conversation was started after the setup. The `Agent Looker` Space shows numbers that match a fresh `get_account_summary` call, has no "Sample data" strip, and looks like `shared/dashboard/reference.html` |
+| Muse | The `agent-looker` connector is connected and offers its tools (`check_url_safety`, `check_text_safety`, `report_risk_url`, `report_risk_text`, `get_account_summary`), the five skills are listed among the custom skills, and the conversation was started after the setup. The `Agent Looker` Space shows numbers that match a fresh `get_account_summary` call, has no "Sample data" strip, and looks like `shared/dashboard/reference.html`. Its **Refresh** button moves the "Updated" time forward twice in a row; if the time stays, the refresh message is missing its request id (see [Muse](#muse)) |
 | MCP server only | The host lists `agent-looker` as connected and shows its tools (`check_url_safety`, `check_text_safety`, `report_risk_url`, `report_risk_text`, `get_account_summary`) |
 
 ## Step 4: Report back
